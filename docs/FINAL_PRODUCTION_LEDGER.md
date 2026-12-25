@@ -18,7 +18,7 @@ and passing unit tests alone was never claimed as commercial readiness).
 | FINAL-003 | Real subscription verification (Stripe sandbox) | **BLOCKED** | No `STRIPE_*` sandbox credentials. Webhook-only billing code exists from prior phases; live sandbox checkout/webhook round-trip not yet exercised. |
 | FINAL-004 | Missing integrations (email, Shopify, Slack, WhatsApp…) | **BLOCKED** (code framework exists) | No Resend/SMTP/Shopify/Slack/WhatsApp credentials. Email + website embedding prioritized when credentials land. |
 | FINAL-005 | Production security hardening | In progress (2026-12-25 batch landed) | Done this batch: persistent DB-backed rate limiting (migration 0005, RPC verified 39/39 harness checks; in-memory fallback), CSP header in vercel.json, vitest 3→5 clearing 2 critical tinypool advisories (npm audit: 0 vulnerabilities) + CI audit gate. Remaining: upload malware scanning (no AV service configured — mitigation is type/size allowlist + parse-only handling; ClamAV sidecar documented as deployment requirement), hosted-environment verification of CSP. |
-| FINAL-006 | Playwright E2E | **BLOCKED** on staging credentials | No disposable staging Supabase project. Suite to be scaffolded so it runs in CI the moment staging secrets exist; never silently skipped-as-pass. |
+| FINAL-006 | Playwright E2E | Scaffolded; execution **BLOCKED** on staging credentials + browser download | `e2e/` suite (auth + cross-tenant isolation specs, 5 tests) parses/lists cleanly (`playwright test --list`); `.github/workflows/e2e.yml` (manual dispatch) fails loudly when `E2E_*` secrets are absent. Not run green anywhere yet — see `e2e/README.md`. |
 | FINAL-007 | Performance & reliability | Partially blocked | Local EXPLAIN ANALYZE recorded (FINAL-001). Load tests need staging; Sentry/uptime need accounts. Backup/restore verified locally (FINAL-001). |
 | FINAL-008 | Marketing website | Not started | Independent of credentials; scheduled after FINAL-005/006 scaffolding. No fabricated testimonials/stats permitted. |
 | FINAL-009 | Packaging / marketplace assets | Not started | Blocked in part on FINAL-008 + licensing review; no submissions without authorization. |
@@ -103,6 +103,10 @@ python3 scripts/verify-postgres.py   # 39 real-PostgreSQL checks (needs pgvector
 
 ## Change log
 
+- 2026-12-25 — FINAL-006 scaffold: Playwright config + auth/isolation specs
+  against disposable staging accounts, manual-dispatch workflow that fails
+  loudly without `E2E_*` secrets (never a fake pass). Execution BLOCKED on
+  staging credentials/browser download in this environment.
 - 2026-12-25 — FINAL-005 batch: persistent distributed rate limiting
   (`0005_rate_limits.sql` + `api/_lib/ratelimit.js`, fallback retained),
   CSP header, vitest upgrade clearing critical audit advisories, CI

@@ -1,0 +1,62 @@
+name: E2E (Playwright, staging)
+
+# FINAL-006. Deliberately NOT part of the PR-required checks and NOT run on
+# push: it needs disposable staging secrets. Dispatch manually once staging
+# exists. If secrets are missing the job FAILS loudly (BLOCKED) — it never
+# reports a pass for tests that did not run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: playwright · staging E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Verify staging secrets exist
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_USER2_EMAIL: ${{ secrets.E2E_USER2_EMAIL }}
+          E2E_USER2_PASSWORD: ${{ secrets.E2E_USER2_PASSWORD }}
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for v in E2E_BASE_URL E2E_USER_EMAIL E2E_USER_PASSWORD E2E_USER2_EMAIL E2E_USER2_PASSWORD E2E_SUPABASE_URL E2E_SUPABASE_ANON_KEY; do
+            if [ -z "${!v}" ]; then echo "::error::Missing staging secret: $v (see e2e/README.md)"; missing=1; fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "::error::FINAL-006 BLOCKED: staging credentials not configured; E2E suite NOT run."
+            exit 1
+          fi
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run E2E suite (disposable staging only)
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_USER2_EMAIL: ${{ secrets.E2E_USER2_EMAIL }}
+          E2E_USER2_PASSWORD: ${{ secrets.E2E_USER2_PASSWORD }}
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+        run: npx playwright test --config e2e/playwright.config.mjs
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
