@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.0 — Source-code release package (2026-12-25)
+
+Buyer-ready source release: production Node server + Docker packaging,
+install/release scripts, marketing website (`marketing/`), marketplace
+listing drafts (`docs/marketplace/`), `docs/SALE_READINESS_LEDGER.md`,
+conversation summarization in the chat service, and the full document set
+(deployment, admin, troubleshooting, known limitations, license
+inventory, ownership transfer). Database migrations 0001–0005 verified
+end-to-end on real PostgreSQL 16 + pgvector (39 checks). Live-service
+verification (hosted auth, AI providers, Stripe sandbox) remains
+credential-gated — see the sale ledger for exact blockers.
+
+
 ## Unreleased — Platform hardening (P1–P4, launch prep drafts)
 
 ### Security & multi-tenancy (Phase 1)

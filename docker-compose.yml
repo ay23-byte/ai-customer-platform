@@ -1,0 +1,27 @@
+# ResolveAI — app service. Database/Auth are provided by Supabase
+# (hosted, or a self-hosted Supabase stack); configure via .env.
+# Optional local Postgres (pgvector) profile is for migration rehearsal
+# only — the app talks to Supabase Auth/PostgREST, not raw Postgres.
+services:
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      PORT: "8080"
+    restart: unless-stopped
+
+  db:
+    image: pgvector/pgvector:pg16
+    profiles: ["localdb"]
+    environment:
+      POSTGRES_PASSWORD: change-me-local-only
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata: {}

@@ -1,0 +1,111 @@
+# Troubleshooting Guide — ResolveAI
+
+Symptom-first guide. For system design see `ARCHITECTURE.md`; for
+provisioning see `ADMIN_MANUAL.md` and `DEPLOYMENT_GUIDE.md`.
+
+## The app loads but sign-in always fails
+
+- **Check the browser-side Supabase values.** `VITE_SUPABASE_URL` and
+  `VITE_SUPABASE_ANON_KEY` are baked in at **build time** by Vite. Changing
+  them in `.env` without rebuilding (`npm run build` / redeploy) has no
+  effect on an already-built bundle.
+- Confirm the Supabase project URL/key pair belong to the same project.
+- Email confirmation: new accounts must confirm via the email link before
+  sign-in succeeds (Supabase Auth setting). Check spam folders; configure
+  custom SMTP for reliable delivery (Supabase Dashboard → Authentication →
+  Emails).
+
+## Every API call returns 401
+
+- Session expired or missing. The app listens for a `resolveai:session-expired`
+  signal from the API layer and returns you to the login screen — sign in again.
+- Requests must carry `Authorization: Bearer <access token>` **and**
+  `X-Workspace-Id` once a workspace exists. Missing workspace header →
+  400/403 by design; client-supplied workspace ids are always re-checked
+  against membership.
+
+## API returns 503 `*_not_configured`
+
+The server is missing the matching secret. `GET /api/health` shows which
+pieces are configured (`database_configured`, `ai_providers_configured`,
+`billing_configured`) without exposing values:
+
+| Code | Missing |
+|---|---|
+| `database_not_configured` | `SUPABASE_URL` / `SUPABASE_ANON_KEY` |
+| `database (SUPABASE_SERVICE_ROLE_KEY)_not_configured` | service-role key (server-only paths) |
+| `AI provider ..._not_configured` | no `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY` |
+| billing errors | `STRIPE_SECRET_KEY` (+ price ids / webhook secret) |
+
+Chat returning 503 with an honest message is **correct behaviour** when no
+AI provider is configured — the product never invents a fallback answer.
+
+## The widget doesn't appear on my site
+
+1. The embed snippet must load `/widget.js` from the deployed app origin.
+2. The workspace's public key must match (`widget_public_key`), and the
+   visitor's origin must be in the widget's allowed domains.
+3. Test the config endpoint directly:
+   `GET /api/widget-config?key=pk_...` — 404 means key/domain mismatch.
+4. Ad-blockers and strict CSP on the *host* site can block the script —
+   check the host page's console.
+
+## Knowledge ingestion fails
+
+- **URL import:** fetches respect `robots.txt`, redirect limits, size caps
+  and SSRF protection (private/reserved IPs are refused on purpose).
+  A URL that only works inside your VPN will fail — that is the guard working.
+- **File upload:** only PDF, DOCX, TXT, Markdown and CSV, max 10 MB, and the
+  file's magic bytes must match its extension. Renamed files are rejected.
+- After a successful import the source must reach status `ready` with
+  chunks > 0 before the chatbot can cite it.
+
+## Stripe subscription doesn't activate after checkout
+
+Payment state changes **only** from verified webhooks — never from the
+browser. If activation doesn't happen:
+
+1. Stripe Dashboard → Developers → Webhooks: endpoint must be
+   `https://<deployment>/api/billing-webhook` with events
+   `checkout.session.completed`, `customer.subscription.created|updated|deleted|resumed`,
+   `invoice.paid|invoice.payment_failed|invoice.finalized`, `charge.refunded`.
+2. `STRIPE_WEBHOOK_SECRET` must be the signing secret of *that* endpoint
+   (test vs live mode matters).
+3. Signature verification uses the **raw** request body — any proxy that
+   parses/re-serialises JSON breaks it.
+4. Re-send the event from the Stripe dashboard; processing is idempotent
+   (`processed_webhook_events`), so retries are safe.
+
+## Migrations fail to apply
+
+- Apply in order `0001` → `0005`. `vector` (pgvector) and `pgcrypto`
+  extensions must be available (both are on Supabase by default).
+- **Upgrading a prototype database?** Run
+  `supabase/legacy/convert_legacy_ids.sql` *before* 0001–0004, after a
+  verified backup. It converts serial/bigint keys to UUIDs in place.
+- Verify any environment locally first:
+  `python3 scripts/verify-postgres.py` (needs Postgres + pgvector;
+  39 checks including isolation and restore).
+
+## 429 Too Many Requests
+
+Rate limiting is persistent (Postgres counters, migration 0005) with
+per-user/per-IP keys. Responses carry `X-RateLimit-Limit`,
+`X-RateLimit-Remaining`, `X-RateLimit-Reset`. Chat is limited per user,
+widget traffic per key+IP, invites and exports more strictly. If a legit
+user is throttled, wait for the window reset; counters live in
+`public.rate_limit_windows` (service-role readable).
+
+## Docker issues
+
+- `docker compose up --build` serves the app on **8080**. Runtime secrets
+  come from `.env` (`env_file`) — editing `.env` requires container restart.
+- Healthcheck: `GET /api/health`. If it fails, check container logs; the
+  usual cause is missing Supabase env values.
+- The optional `db` profile (pgvector Postgres) is for migration rehearsal
+  only — the app uses Supabase Auth/PostgREST, not raw Postgres.
+
+## Build warnings
+
+- Rollup's chunk-size warning is informational. `npm run lint` currently
+  reports pre-existing `any` warnings (0 errors) — see Known Limitations.

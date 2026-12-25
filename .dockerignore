@@ -1,0 +1,16 @@
+node_modules
+dist
+dist-release
+.git
+.env
+.env.*
+!.env.example
+coverage
+test-results
+playwright-report
+marketing
+e2e
+docs
+*.tar.gz
+*.tgz
+.DS_Store
