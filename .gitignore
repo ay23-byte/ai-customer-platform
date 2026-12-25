@@ -37,3 +37,6 @@ coverage
 playwright-report/
 test-results/
 blob-report/
+
+# Release archives (SALE-006)
+dist-release/

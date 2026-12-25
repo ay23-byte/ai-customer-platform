@@ -49,8 +49,8 @@ export default async function handler(req, res) {
       if (data.visitor_id && !visitorId) throw badRequest('visitor_id required to continue this conversation');
       conversation = data;
       const { data: msgs } = await db.from('messages').select('sender, content')
-        .eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(20);
-      history = msgs || [];
+        .eq('conversation_id', data.id).order('created_at', { ascending: false }).limit(100);
+      history = [...(msgs || [])].reverse(); // chronological; runChatTurn summarizes older turns
     }
 
     const question = body.human_requested ? 'I would like to talk to a human support agent' : reqString(body, 'question', { max: 4000 });

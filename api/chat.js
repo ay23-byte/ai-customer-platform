@@ -45,8 +45,8 @@ export default async function handler(req, res) {
       if (!data) throw notFound('Conversation not found in this workspace');
       conversation = data;
       const { data: msgs } = await db.from('messages').select('sender, content')
-        .eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(20);
-      history = msgs || [];
+        .eq('conversation_id', data.id).order('created_at', { ascending: false }).limit(100);
+      history = [...(msgs || [])].reverse(); // chronological; runChatTurn summarizes older turns
     }
 
     const accept = String(req.headers.accept || '');
