@@ -1,32 +1,82 @@
-import supabase from './db-client.js';
-function tokens(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2 && !['what','how','can','the','and','for','your','you','does','with','this','that','when','where','will'].includes(w)); }
-function sentences(content){ return String(content||'').split(/(?<=[.!?])\s+/).filter(Boolean); }
-export default async function handler(req,res){
- res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization'); if(req.method==='OPTIONS') return res.status(204).end();
- if(req.method!=='POST') return res.status(405).json({error:'Method not allowed'});
- try{
-  const {question,customer_name}=req.body||{}; if(!question) return res.status(400).json({error:'question required'});
-  const [{data:kb},{data:settingsRows},{data:subs},{data:agents}]=await Promise.all([supabase.from('knowledge_sources').select('*').eq('is_active',true),supabase.from('bot_settings').select('*').limit(1),supabase.from('subscriptions').select('*').limit(1),supabase.from('agents').select('*').eq('status','online')]);
-  const settings=(settingsRows||[])[0]||{bot_name:'Resolve AI',fallback_message:"I want to make sure you get the right answer, so I'm connecting you with a specialist.",escalation_threshold:62,tone:'Friendly'};
-  const qTokens=tokens(question);
-  const scored=(kb||[]).map(src=>{ const hay=(src.title+' '+src.category+' '+src.content).toLowerCase(); let score=0; qTokens.forEach(t=>{ if(hay.includes(t)) score+= src.title.toLowerCase().includes(t)?3:1; }); return {src,score}; }).sort((a,b)=>b.score-a.score);
-  const best=scored[0]; const threshold=Number(settings.escalation_threshold||62);
-  let confidence= best? Math.min(97, Math.round(42 + best.score*9 + (best.score>=4?12:0))) : 28;
-  if(!best || best.score===0) confidence=24;
-  const escalated = confidence < threshold;
-  let answer=''; let sourceTitle='';
-  if(!escalated && best){
-    sourceTitle=best.src.title; const sents=sentences(best.src.content); const relevant=sents.filter(s=>qTokens.some(t=>s.toLowerCase().includes(t))); const picked=(relevant.length?relevant:sents).slice(0,3).join(' ');
-    answer=`${picked} \n\nIf you'd like, I can also walk you through the next step — just tell me a bit more about your situation.`;
-    // increment views
-    await supabase.from('knowledge_sources').update({views:Number(best.src.views||0)+1}).eq('id',best.src.id);
-  } else {
-    answer=`${settings.fallback_message} I've created a priority ticket and shared our conversation so you won't need to repeat yourself. A specialist${(agents&&agents[0])?` (${agents[0].name.split(' ')[0]}'s team)`:''} will reply by email shortly.`;
-  }
-  const assigned = escalated && agents && agents.length ? agents[Math.floor(Math.random()*agents.length)].id : null;
-  const {data:conv,error:cErr}=await supabase.from('conversations').insert({customer_name:customer_name||'Website Visitor',customer_email:'visitor@website.chat',channel:'Chat widget',subject:String(question).slice(0,90),status:escalated?'escalated':'ai_resolved',priority:escalated?'high':'normal',assigned_to:assigned}).select().single(); if(cErr) throw cErr;
-  await supabase.from('messages').insert([{conversation_id:conv.id,sender:'customer',content:question},{conversation_id:conv.id,sender:'ai',content:answer,confidence,source_title:sourceTitle}]);
-  const sub=(subs||[])[0]; if(sub) await supabase.from('subscriptions').update({ai_messages_used:Number(sub.ai_messages_used||0)+1, human_handoffs:Number(sub.human_handoffs||0)+(escalated?1:0)}).eq('id',sub.id);
-  return res.status(200).json({answer,confidence,escalated,conversation_id:conv.id,source:sourceTitle,bot_name:settings.bot_name,threshold, matched:scored.filter(s=>s.score>0).slice(0,3).map(s=>({title:s.src.title,type:s.src.type,score:s.score}))});
- }catch(err){ console.error(err); return res.status(500).json({error:err.message}); }
+import { handleCors, sendJson, sendError, readBody, enforceRateLimit, notFound } from './_lib/http.js';
+import { requireWorkspace } from './_lib/auth.js';
+import { serviceDb } from './_lib/db.js';
+import { reqString, optUuid } from './_lib/validate.js';
+import { runChatTurn } from './_lib/ai/chat-service.js';
+
+/**
+ * Authenticated chat endpoint (dashboard playground / API clients).
+ * Requires a valid session + workspace membership. Real provider inference
+ * only: when no AI provider key is configured this returns 503 honestly
+ * instead of inventing an answer.
+ */
+export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
+  try {
+    if (req.method !== 'POST') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'POST only' } });
+    const body = await readBody(req);
+    const question = reqString(body, 'question', { max: 4000 });
+    const ctx = await requireWorkspace(req, { permission: 'conversations:reply' });
+    enforceRateLimit(req, res, `chat:${ctx.user.id}`, { limit: 60, windowMs: 60_000 });
+    const db = serviceDb();
+
+    let agentRow = null;
+    const requestedAgentId = optUuid(body, 'agent_id');
+    if (requestedAgentId) {
+      const { data } = await db.from('agents').select('*')
+        .eq('workspace_id', ctx.workspaceId).eq('id', requestedAgentId).maybeSingle();
+      if (!data) throw notFound('Agent not found in this workspace');
+      agentRow = data;
+    } else {
+      const { data } = await db.from('agents').select('*').eq('workspace_id', ctx.workspaceId).eq('status', 'online')
+        .order('created_at', { ascending: true }).limit(1).maybeSingle();
+      agentRow = data;
+    }
+
+    const { data: settings } = await db.from('bot_settings').select('*').eq('workspace_id', ctx.workspaceId).maybeSingle();
+    const { data: workspace } = await db.from('workspaces').select('*').eq('id', ctx.workspaceId).single();
+
+    let conversation = null; let history = [];
+    const conversationId = optUuid(body, 'conversation_id');
+    if (conversationId) {
+      const { data } = await db.from('conversations').select('*')
+        .eq('id', conversationId).eq('workspace_id', ctx.workspaceId).maybeSingle();
+      if (!data) throw notFound('Conversation not found in this workspace');
+      conversation = data;
+      const { data: msgs } = await db.from('messages').select('sender, content')
+        .eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(20);
+      history = msgs || [];
+    }
+
+    const accept = String(req.headers.accept || '');
+    const wantsStream = body.stream === true || req.query?.stream === '1' || accept.includes('text/event-stream');
+    if (wantsStream) {
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.flushHeaders?.();
+      const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+      try {
+        const result = await runChatTurn({
+          db, workspace, agent: agentRow, settings, question, history, conversation,
+          channel: 'Playground', customerName: 'Playground tester', stream: true,
+          onDelta: (d) => send({ type: 'delta', text: d }),
+        });
+        send({ type: 'done', ...result });
+      } catch (e) {
+        send({ type: 'error', error: { code: e.code || 'chat_error', message: e instanceof Error ? e.message : 'Chat failed' } });
+      }
+      return res.end();
+    }
+
+    const result = await runChatTurn({
+      db, workspace, agent: agentRow, settings, question, history, conversation, channel: 'Playground',
+      customerName: 'Playground tester',
+    });
+    return sendJson(res, 200, {
+      ...result,
+      bot_name: settings?.bot_name || agentRow?.name || 'Resolve AI',
+      matched: result.citations?.map((c) => ({ title: c.title, id: c.chunk_id })) || [],
+      ip_debug: undefined,
+    });
+  } catch (e) { sendError(res, e); }
 }

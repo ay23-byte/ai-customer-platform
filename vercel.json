@@ -1,3 +1,22 @@
 {
-  "installCommand": "npm install --ignore-scripts"
+  "installCommand": "npm ci --ignore-scripts",
+  "framework": "vite",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "X-Frame-Options", "value": "DENY" },
+        { "key": "Referrer-Policy", "no-referrer" },
+        { "key": "Permissions-Policy", "camera=(), microphone=(), geolocation=()" }
+      ]
+    },
+    {
+      "source": "/widget.js",
+      "headers": [
+        { "key": "Cache-Control", "public, max-age=300" },
+        { "key": "Access-Control-Allow-Origin", "*" }
+      ]
+    }
+  ]
 }

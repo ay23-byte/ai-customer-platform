@@ -23,3 +23,12 @@ dist-ssr
 *.sln
 *.sw?
 .vite-source-tags.js
+
+# Env / secrets — never commit filled env files
+.env
+.env.*
+!.env.example
+
+# Test / coverage artifacts
+coverage
+*.log

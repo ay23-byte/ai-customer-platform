@@ -1,0 +1,173 @@
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { badRequest } from './http.js';
+
+export const MAX_FILE_BYTES = 10 * 1024 * 1024;
+export const MAX_URL_BYTES = 2 * 1024 * 1024;
+const ALLOWED_EXT = ['pdf', 'docx', 'txt', 'md', 'markdown', 'csv'];
+
+export function isPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const [a, b] = ip.split('.').map(Number);
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a === 169 && b === 254) return true; // link-local incl. cloud metadata
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 198 && (b === 18 || b === 19)) return true; // benchmarking
+    if (a >= 224) return true; // multicast/reserved
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const v = ip.toLowerCase();
+    if (v === '::1' || v === '::') return true;
+    if (v.startsWith('fe80:') || v.startsWith('fec0:')) return true; // link-local
+    if (v.startsWith('fc') || v.startsWith('fd')) return true; // unique local (fc00::/7 approx)
+    if (v.startsWith('ff')) return true; // multicast
+    if (v.startsWith('::ffff:')) return isPrivateIp(v.slice(7));
+    if (v.startsWith('2001:db8:')) return true; // documentation
+    return false;
+  }
+  return true; // unparseable treated as unsafe
+}
+
+/** Validate a user-supplied URL before any fetch (SSRF guard). */
+export function validateUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch { throw badRequest('source URL is not a valid URL'); }
+  if (u.protocol !== 'https:') throw badRequest('Only https:// URLs can be ingested');
+  if (u.username || u.password) throw badRequest('URLs with embedded credentials are not allowed');
+  const host = u.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw badRequest('Local/internal hosts cannot be ingested');
+  }
+  if (net.isIP(host) && isPrivateIp(host)) throw badRequest('Private/reserved IP addresses cannot be ingested');
+  return u;
+}
+
+async function assertHostResolvesPublicly(hostname, lookup = dns.lookup) {
+  if (net.isIP(hostname)) {
+    if (isPrivateIp(hostname)) throw badRequest('Private/reserved IP addresses cannot be ingested');
+    return;
+  }
+  const records = await lookup(hostname, { all: true }).catch(() => { throw badRequest('Could not resolve URL host'); });
+  if (!records.length || records.some((r) => isPrivateIp(r.address))) {
+    throw badRequest('URL host resolves to a private/reserved address');
+  }
+}
+
+export function htmlToText(html) {
+  return String(html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&apos;/gi, "'")
+    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+}
+
+export function csvToText(csv) {
+  const lines = String(csv || '').split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return String(csv || '').trim();
+  const split = (line) => line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+  const headers = split(lines[0]);
+  return lines.slice(1).map((l) => {
+    const cells = split(l);
+    return headers.map((h, i) => `${h}: ${cells[i] ?? ''}`).join('; ');
+  }).join('\n');
+}
+
+export function fileExtension(filename) {
+  const m = /\.([a-z0-9]+)$/i.exec(String(filename || ''));
+  return m ? m[1].toLowerCase() : '';
+}
+function magic(buffer, ext) {
+  if (ext === 'pdf') return buffer.subarray(0, 5).toString() === '%PDF-';
+  if (ext === 'docx') return buffer[0] === 0x50 && buffer[1] === 0x4b; // ZIP
+  return true; // text formats verified by decode below
+}
+
+/** Extract plain text from an uploaded file buffer. Throws HttpError(400)
+ * with a user-facing reason on unsupported/corrupt input. Size already
+ * enforced by caller; double-checked here. */
+export async function extractFileText(filename, buffer) {
+  const ext = fileExtension(filename);
+  if (!ALLOWED_EXT.includes(ext)) throw badRequest(`Unsupported file type '.${ext || '?'}' — allowed: ${ALLOWED_EXT.join(', ')}`);
+  if (!buffer?.length) throw badRequest('Uploaded file is empty');
+  if (buffer.length > MAX_FILE_BYTES) throw badRequest(`File exceeds ${MAX_FILE_BYTES / 1024 / 1024}MB limit`);
+  if (!magic(buffer, ext)) throw badRequest('File content does not match its extension');
+  if (ext === 'pdf') {
+    const { default: pdfParse } = await import('pdf-parse/lib/pdf-parse.js');
+    const parsed = await pdfParse(buffer);
+    if (!parsed.text?.trim()) throw badRequest('No extractable text found in PDF (scanned PDFs need OCR)');
+    return { text: parsed.text, type: 'document' };
+  }
+  if (ext === 'docx') {
+    const mammoth = await import('mammoth');
+    const { value } = await mammoth.extractRawText({ buffer });
+    if (!value?.trim()) throw badRequest('No extractable text found in DOCX');
+    return { text: value, type: 'document' };
+  }
+  const text = buffer.toString('utf8');
+  if (text.includes('\u0000')) throw badRequest('File appears to be binary, not text');
+  return { text: ext === 'csv' ? csvToText(text) : text, type: ext === 'csv' ? 'document' : 'document' };
+}
+
+/** Fetch a public web page as text: SSRF-guarded, size/time capped,
+ * redirects re-validated, robots.txt honoured (best effort). */
+export async function fetchUrlText(rawUrl, { timeoutMs = 10000, fetchImpl = fetch, lookup = dns.lookup } = {}) {
+  let current = validateUrl(rawUrl);
+  let robotsChecked = false;
+  for (let hop = 0; hop <= 3; hop++) {
+    await assertHostResolvesPublicly(current.hostname, lookup);
+    if (!robotsChecked) {
+      robotsChecked = true;
+      const disallowed = await robotsDisallows(current, fetchImpl).catch(() => false);
+      if (disallowed) throw badRequest('The site\'s robots.txt disallows crawling this URL');
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetchImpl(current.toString(), {
+        redirect: 'manual', signal: ctrl.signal,
+        headers: { 'User-Agent': 'ResolveAI-KnowledgeIngestion/1.0 (+https://resolveai.app)', Accept: 'text/html,text/plain,text/markdown' },
+      });
+    } catch (e) {
+      clearTimeout(t);
+      throw badRequest(`Could not fetch URL: ${e.name === 'AbortError' ? 'timed out' : e.message}`);
+    }
+    clearTimeout(t);
+    if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
+      current = validateUrl(new URL(res.headers.get('location'), current).toString());
+      continue;
+    }
+    if (!res.ok) throw badRequest(`URL responded with HTTP ${res.status}`);
+    const ctype = res.headers.get('content-type') || '';
+    if (!/(text\/html|text\/plain|text\/markdown|application\/xhtml)/i.test(ctype)) {
+      throw badRequest(`Unsupported content type '${ctype || 'unknown'}' — only HTML/plain pages can be ingested from URLs`);
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX_URL_BYTES) throw badRequest(`Page exceeds ${MAX_URL_BYTES / 1024 / 1024}MB limit`);
+    const body = buf.toString('utf8');
+    return { text: /html/i.test(ctype) ? htmlToText(body) : body, url: current.toString() };
+  }
+  throw badRequest('Too many redirects');
+}
+
+async function robotsDisallows(url, fetchImpl) {
+  const res = await fetchImpl(new URL('/robots.txt', url).toString(), { headers: { 'User-Agent': 'ResolveAI-KnowledgeIngestion/1.0' } });
+  if (!res.ok) return false;
+  const txt = await res.text();
+  let applies = false; const rules = [];
+  for (const line of txt.split(/\r?\n/)) {
+    const m = /^([^#]+):\s*(.*)$/.exec(line.trim());
+    if (!m) continue;
+    const k = m[1].toLowerCase(); const v = m[2].trim();
+    if (k === 'user-agent') applies = /resolveai|^\*$/i.test(v); // new group resets applicability
+    else if (k === 'disallow' && applies && v) rules.push(v);
+  }
+  return rules.some((r) => url.pathname.startsWith(r));
+}
+export { assertHostResolvesPublicly };

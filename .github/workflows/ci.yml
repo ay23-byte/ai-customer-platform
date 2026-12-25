@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: lint · typecheck · test · build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (reproducible, from lockfile)
+        run: npm ci --ignore-scripts
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+      - name: SQL syntax check (migrations parse)
+        run: |
+          pip install --quiet pglast
+          python3 - <<'PYEOF'
+          from pglast import parse_sql
+          import glob, sys
+          ok = True
+          for f in sorted(glob.glob("supabase/migrations/*.sql")):
+              try:
+                  parse_sql(open(f).read())
+                  print("OK  ", f)
+              except Exception as e:
+                  ok = False
+                  print("FAIL", f, str(e)[:300])
+          sys.exit(0 if ok else 1)
+          PYEOF
+      - name: Secret scan (committed files)
+        run: |
+          # Fail if obvious private-key or service-role material lands in git.
+          if git grep -nE "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|SUPABASE_SERVICE_ROLE_KEY\s*=\s*eyJ|sk_live_[A-Za-z0-9]{16,}|rw_live_[a-f0-9]{32,}" -- . ':!docs' ':!tests' ':!*.md' ; then
+            echo "::error::Possible committed secret found"
+            exit 1
+          fi
+          echo "No committed secrets detected."

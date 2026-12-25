@@ -1,0 +1,63 @@
+# Changelog
+
+## Unreleased — Platform hardening (P1–P4, launch prep drafts)
+
+### Security & multi-tenancy (Phase 1)
+- Supabase Auth end-to-end: register/login/logout, email verification links,
+  password reset, Google OAuth button, session-expiry handling. Removed all
+  hard-coded identities ("Acme Inc", "Maya Chen").
+- Every API endpoint now requires a valid session + verified workspace
+  membership + RBAC permission; workspace ids supplied by clients are never
+  trusted without a membership row.
+- New schema (`supabase/migrations/0001–0004`): workspaces, members, invites,
+  agents, knowledge sources/chunks (pgvector), conversations, messages,
+  tickets, subscriptions, invoices, usage events, audit logs, integrations,
+  API keys, webhook endpoints, widget configurations — all with `workspace_id`,
+  FKs, indexes, and **Row Level Security** policies + definer RPCs
+  (`create_workspace`, `accept_workspace_invite`, `match_knowledge_chunks`).
+- API hardening: origin-allowlist CORS, security headers, body size caps,
+  allowlist validation, rate limiting, sanitized errors, audit logging,
+  hashed-IP audit trail. Deleted the unconstrained service-role client
+  (`db-client.js`) and the `db-wake.js` hack.
+- Removed third-party session-recording/editing scripts baked into
+  `index.html`; removed the Vite env-copy foot-gun.
+
+### AI engine (Phase 2)
+- Replaced the keyword chatbot (and its invented confidence %) with a real
+  provider abstraction: OpenAI, Anthropic, Gemini, OpenAI-compatible —
+  streaming SSE, timeouts, retry/backoff, fallback chain, embeddings, token
+  and cost accounting. No provider key ⇒ honest `503`, never a fake answer.
+- Full RAG pipeline: parsing (PDF/DOCX/TXT/MD/CSV/URL/FAQ/text), SSRF-guarded
+  URL ingestion, sentence-aware chunking, SHA-256 dedupe, pgvector + tsvector
+  hybrid retrieval scoped per workspace, citations, reindexing, versioning.
+- Answer safety: untrusted-data prompt framing, prompt-injection screening,
+  groundedness gate with human escalation + tickets (no invented confidence).
+- Evaluation dataset (`evals/cases.jsonl`) + runner script; live scoring
+  documented as BLOCKED pending provider/staging (no fabricated metrics).
+
+### Product (Phase 3)
+- Embeddable Shadow-DOM widget (`public/widget.js`) with streaming, theming,
+  logo, suggested questions, allowed-domain control, key rotation.
+- Guided onboarding (workspace → agent → knowledge), full dashboard views:
+  overview, AI agents, knowledge, playground, inbox, tickets, analytics,
+  team, widget, integrations, billing, settings, profile & security.
+- Real Stripe billing: hosted checkout + portal; invoice/plan state changes
+  **only** via signature-verified idempotent webhooks. Browser "mark paid"
+  and "switch plan" removed (`410`).
+- Plan entitlements enforced server-side (messages/agents/seats); analytics
+  computed from real events with CSV export and documented definitions.
+- Integrations: widget/REST API keys/outbound webhooks functional; vendor
+  adapters report `not_configured` with the missing credential named.
+
+### Engineering (Phase 4–5 drafts)
+- Vitest suite (76 tests: RBAC, workspace resolution, RAG, ingestion/SSRF,
+  billing signatures, rate limiting, provider honesty, full API import graph).
+- GitHub Actions CI: lockfile install → lint → typecheck → tests → build →
+  SQL parse → secret scan.
+- Documentation set: audit, architecture, security model/audit, API reference,
+  database schema, deployment, user guide, billing guide, AI evaluation,
+  performance, cost analysis, incident response, readiness audit, launch
+  checklist, and legal drafts marked REQUIRES COUNSEL.
+- Honest status tracking in `docs/IMPLEMENTATION_LEDGER.md`: anything needing
+  Supabase/AI/Stripe/SMTP credentials or a staging environment is explicitly
+  BLOCKED, not claimed complete.
