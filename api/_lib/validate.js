@@ -72,3 +72,11 @@ export function stringArray(body, field, { maxItems = 20, maxLen = 300, fallback
   }
   return v;
 }
+
+/** Sanitize a user-supplied search term before interpolating into PostgREST
+ * ilike/or filters: strip filter-syntax characters (commas, parens, '*'),
+ * ilike wildcards (% _) and backslashes, collapse whitespace, cap length. */
+export function sanitizeSearch(v, max = 80) {
+  const cleaned = String(v ?? '').replace(/[,()*%_\\]/g, ' ').replace(/\s+/g, ' ').trim();
+  return cleaned.slice(0, max);
+}

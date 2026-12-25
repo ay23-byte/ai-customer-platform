@@ -1,6 +1,6 @@
 import { handleCors, sendJson, sendError, readBody, pagination, queryOf } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
-import { optEnum, optInt, optString, optUuid, reqUuid } from './_lib/validate.js';
+import { optEnum, optInt, optString, optUuid, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
 const STATUSES = ['open', 'ai_resolved', 'escalated', 'in_progress', 'resolved', 'closed'];
@@ -18,7 +18,8 @@ export default async function handler(req, res) {
       if (q.status) query = query.eq('status', q.status);
       if (q.priority) query = query.eq('priority', q.priority);
       if (q.assigned_to) query = query.eq('assigned_to', q.assigned_to);
-      if (q.q) query = query.or(`subject.ilike.%${String(q.q).slice(0, 80)}%,customer_name.ilike.%${String(q.q).slice(0, 80)}%`);
+      const searchTerm = sanitizeSearch(q.q, 80);
+      if (searchTerm) query = query.or(`subject.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%`);
       const { data, error, count } = await query;
       if (error) throw error;
       return sendJson(res, 200, { items: data || [], total: count || 0 });

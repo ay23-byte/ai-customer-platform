@@ -1,7 +1,7 @@
 import { handleCors, sendJson, sendError, readBody, pagination, queryOf, badRequest, notFound } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
-import { reqString, optString, optEnum, optBool, reqUuid } from './_lib/validate.js';
+import { reqString, optString, optEnum, optBool, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { chunkText, contentHash, tryEmbed, screenInjection } from './_lib/ai/rag.js';
 import { extractFileText, fetchUrlText, MAX_FILE_BYTES } from './_lib/ingest.js';
 import { logAudit } from './_lib/audit.js';
@@ -56,7 +56,8 @@ export default async function handler(req, res) {
         .eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).range(range[0], range[1]);
       if (q.type && q.type !== 'all') query = query.eq('type', q.type);
       if (q.status) query = query.eq('status', q.status);
-      if (q.q) query = query.ilike('title', `%${String(q.q).slice(0, 100)}%`);
+      const searchTerm = sanitizeSearch(q.q, 100);
+      if (searchTerm) query = query.ilike('title', `%${searchTerm}%`);
       const { data, error, count } = await query;
       if (error) throw error;
       return sendJson(res, 200, { items: data || [], total: count || 0 });

@@ -3,7 +3,7 @@ import { Check, Zap, Receipt, AlertTriangle, CreditCard } from 'lucide-react';
 import { money } from '../lib/helpers';
 import { apiFetch, apiJson } from '../lib/api';
 
-export default function Billing() {
+export default function Billing({ focusInvoiceId }: { focusInvoiceId?: string | null } = {}) {
   const [data, setData] = useState<any>(null);
   const [toast] = useState(() => { const p = new URLSearchParams(window.location.search); return p.get('checkout') === 'success' ? 'Checkout completed — your subscription updates automatically once the payment provider webhook arrives (usually seconds). Refresh in a moment if the plan has not changed yet.' : p.get('checkout') === 'cancelled' ? 'Checkout cancelled — nothing was charged.' : ''; });
   const [busy, setBusy] = useState('');
@@ -15,6 +15,7 @@ export default function Billing() {
     setData(d);
   }).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
+  useEffect(() => { if (focusInvoiceId && data) document.querySelector(`[data-inv-id="${focusInvoiceId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusInvoiceId, data]);
 
   const act = async (action: string, plan?: string) => {
     setBusy(action); setError('');
@@ -67,7 +68,7 @@ export default function Billing() {
         <div className='p-5 font-display font-bold flex gap-2 items-center'><Receipt size={18} /> Invoices <span className='text-xs text-slate-400 font-normal'>(read-only — synced from verified payment events)</span></div>
         <div className='overflow-x-auto'><table className='w-full text-sm min-w-[620px]'><thead className='bg-slate-50 text-left text-xs uppercase text-slate-400'><tr><th className='p-4'>Invoice</th><th>Description</th><th>Amount</th><th>Status</th><th>Issued</th></tr></thead>
           <tbody className='divide-y'>{(data.invoices || []).length === 0 && <tr><td colSpan={5} className='p-4 text-slate-400'>No invoices yet.</td></tr>}
-            {(data.invoices || []).map((inv: any) => <tr key={inv.id}><td className='p-4 font-bold'>{inv.invoice_number}{inv.hosted_url && <> · <a className='text-violet-600 hover:underline' href={inv.hosted_url} target='_blank' rel='noreferrer'>provider page</a></>}</td><td>{inv.description}</td><td className='font-bold'>{money(inv.amount)} {inv.currency || ''}</td><td><span className={`px-2 py-1 rounded-full text-[11px] font-bold ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{inv.status}</span></td><td>{inv.created_at ? new Date(inv.created_at).toLocaleDateString() : '—'}</td></tr>)}
+            {(data.invoices || []).map((inv: any) => <tr key={inv.id} data-inv-id={inv.id} className={focusInvoiceId === inv.id ? 'bg-violet-50' : ''}><td className='p-4 font-bold'>{inv.invoice_number}{inv.hosted_url && <> · <a className='text-violet-600 hover:underline' href={inv.hosted_url} target='_blank' rel='noreferrer'>provider page</a></>}</td><td>{inv.description}</td><td className='font-bold'>{money(inv.amount)} {inv.currency || ''}</td><td><span className={`px-2 py-1 rounded-full text-[11px] font-bold ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{inv.status}</span></td><td>{inv.created_at ? new Date(inv.created_at).toLocaleDateString() : '—'}</td></tr>)}
           </tbody></table></div>
       </div>
     </div>

@@ -1,8 +1,10 @@
 import {useEffect,useState} from 'react'; import {Send,CheckCircle2,AlertTriangle,Star} from 'lucide-react'; import {fmtDate,statusStyle} from '../lib/helpers'; import {apiFetch} from '../lib/api';
-export default function Inbox(){
+export default function Inbox({ focusId }: { focusId?: string | null } = {}){
  const [convs,setConvs]=useState<any[]>([]); const [agents,setAgents]=useState<any[]>([]); const [sel,setSel]=useState<any>(null); const [msgs,setMsgs]=useState<any[]>([]); const [filter,setFilter]=useState('all'); const [draft,setDraft]=useState(''); const [loading,setLoading]=useState(true);
  const load=async()=>{const r=await apiFetch('/api/conversations'); const d=await r.json().catch(()=>({})); const items=Array.isArray(d)?d:(d.items||[]); setConvs(items); setLoading(false); setSel((prev:any)=>prev||items[0]||null);};
  useEffect(()=>{let live=true; apiFetch('/api/conversations').then(r=>r.json()).then((d:any)=>{if(!live) return; const items=Array.isArray(d)?d:(d.items||[]); setConvs(items); setLoading(false); setSel((prev:any)=>prev||items[0]||null);}).catch(()=>{if(live) setLoading(false);}); apiFetch('/api/workspaces?action=members').then(r=>r.json()).then((d:any)=>{if(live) setAgents(Array.isArray(d)?d:(d.items||d.data||[]))}); return ()=>{live=false;}},[]);
+ const [appliedFocusId,setAppliedFocusId]=useState<string|null>(null);
+ if(focusId && focusId!==appliedFocusId){ const m=convs.find((c:any)=>c.id===focusId); if(m){ setAppliedFocusId(focusId); setSel(m); } }
  const selId=sel?.id;
  useEffect(()=>{if(selId) apiFetch(`/api/messages?conversation_id=${selId}`).then(r=>r.json()).then((d:any)=>setMsgs(Array.isArray(d)?d:(d.items||[])))},[selId]);
  const update=async(payload:any)=>{const p={...payload}; if(p.assigned_to!==undefined&&p.assigned_to!==null) p.assigned_to=String(p.assigned_to); await apiFetch('/api/conversations',{method:'PUT',body:JSON.stringify({id:sel.id,...p})}); const c={...sel,...p}; setSel(c); load();};

@@ -4,7 +4,7 @@ import { apiFetch, apiJson, asArray } from '../lib/api';
 
 const icon: any = { document: FileText, website: Globe, faq: HelpCircle, text: FileText, file: Upload };
 
-export default function Knowledge() {
+export default function Knowledge({ focusId }: { focusId?: string | null } = {}) {
   const [items, setItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
@@ -17,6 +17,7 @@ export default function Knowledge() {
   const [file, setFile] = useState<File | null>(null);
 
   const load = () => apiFetch('/api/knowledge').then((r) => r.json()).then((d) => setItems(asArray(d))).finally(() => setLoading(false));
+  useEffect(() => { if (focusId) document.querySelector(`[data-kb-id="${focusId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focusId, items]);
   useEffect(() => { load(); }, []);
   const notify = (m: string) => { setToast(m); setTimeout(() => setToast(''), 4000); };
 
@@ -89,7 +90,7 @@ export default function Knowledge() {
           {filtered.map((it) => {
             const Icon = icon[it.type] || FileText;
             return (
-              <article key={it.id} className='bg-white rounded-3xl ring-1 ring-slate-100 p-5 shadow-sm flex flex-col'>
+              <article key={it.id} data-kb-id={it.id} className={`bg-white rounded-3xl ring-1 p-5 shadow-sm flex flex-col ${focusId === it.id ? 'ring-2 ring-violet-500' : 'ring-slate-100'}`}>
                 <div className='flex justify-between'><div className={`w-11 h-11 rounded-2xl grid place-items-center ${it.type === 'faq' ? 'bg-amber-100 text-amber-700' : it.type === 'website' ? 'bg-sky-100 text-sky-700' : 'bg-violet-100 text-violet-700'}`}><Icon /></div><span className={`text-[11px] font-bold px-2 py-1 rounded-full h-fit ${it.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{it.is_active ? '● Live' : 'Paused'}{it.status === 'failed' ? ' · failed' : ''}</span></div>
                 <h3 className='font-display font-bold mt-3 leading-snug'>{it.title}</h3>
                 <p className='text-xs font-bold text-slate-400 uppercase tracking-wide mt-1'>{it.category}{it.source_url ? ` · ${it.source_url}` : ''}</p>

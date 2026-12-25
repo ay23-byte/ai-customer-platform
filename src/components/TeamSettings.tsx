@@ -4,13 +4,32 @@ import { apiFetch, apiJson, asArray } from '../lib/api';
 
 const ROLES = ['owner', 'admin', 'agent', 'analyst', 'viewer'];
 
-export function Team() {
+export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
   const [members, setMembers] = useState<any[]>([]);
   const [agents, setAgents] = useState<any[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('agent');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [agentName, setAgentName] = useState('');
+  const [agentBusy, setAgentBusy] = useState(false);
+  useEffect(() => {
+    if (focus === 'agents') document.getElementById('ai-agents')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [focus]);
+  const createAgent = async (e: any) => {
+    e.preventDefault();
+    const name = agentName.trim();
+    if (!name || agentBusy) return;
+    setAgentBusy(true); setNotice('');
+    try {
+      await apiJson('/api/agents', { method: 'POST', body: { name, status: 'online' } });
+      setAgents(asArray(await apiJson('/api/agents')));
+      setAgentName('');
+      setNotice(`Agent \u201c${name}\u201d created.`);
+    } catch (err: any) {
+      setNotice(err?.message || 'Failed to create agent');
+    } finally { setAgentBusy(false); }
+  };
 
   const load = () => {
     apiFetch('/api/workspaces?action=members').then((r) => r.json()).then((d) => setMembers(asArray(d))).catch(() => {});
@@ -75,7 +94,7 @@ export function Team() {
       </div>
 
       <div>
-        <h2 className='font-display text-2xl font-bold'>AI agents</h2>
+        <h2 id='ai-agents' className='font-display text-2xl font-bold scroll-mt-24'>AI agents</h2>
         <p className='text-slate-500 mt-1'>Bot availability. Click status to cycle online → away → offline. Routing picks the first online agent.</p>
         <div className='grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4'>
           {agents.map((a) => (
@@ -84,8 +103,13 @@ export function Team() {
               <button onClick={() => cycleAgent(a)} className={`w-full mt-4 py-2 rounded-xl text-sm font-bold capitalize ${a.status === 'online' ? 'bg-emerald-50 text-emerald-700' : a.status === 'away' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-500'}`}>● {a.status} — tap to change</button>
             </div>
           ))}
-          {agents.length === 0 && <p className='text-slate-400 text-sm'>No AI agents yet — create one from onboarding or the API (POST /api/agents).</p>}
+          {agents.length === 0 && <p className='text-slate-400 text-sm'>No AI agents yet — create your first one below.</p>}
         </div>
+        <form onSubmit={createAgent} className='mt-4 flex flex-col sm:flex-row gap-2'>
+          <label className='sr-only' htmlFor='new-agent-name'>New agent name</label>
+          <input id='new-agent-name' value={agentName} onChange={(e) => setAgentName(e.target.value)} placeholder='New agent name (e.g. Support Assistant)' className='flex-1 bg-white ring-1 ring-slate-200 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:ring-violet-400' maxLength={120} />
+          <button type='submit' disabled={agentBusy || !agentName.trim()} className='bg-violet-600 hover:bg-violet-700 disabled:opacity-50 text-white font-bold text-sm px-4 py-2.5 rounded-xl flex items-center gap-2'><Bot size={16} />{agentBusy ? 'Creating…' : 'Create agent'}</button>
+        </form>
       </div>
     </div>
   );
