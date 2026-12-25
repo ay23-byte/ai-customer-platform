@@ -17,7 +17,7 @@ create trigger on_auth_user_created
 
 -- ---------------------------------------------------------- create workspace
 create or replace function public.create_workspace(p_name text)
-returns public.workspaces language plpgsql security definer set search_path = ''
+returns public.workspaces language plpgsql security definer set search_path = public, extensions, pg_catalog
 as $$
 declare
   v_ws public.workspaces;
@@ -50,7 +50,7 @@ grant execute on function public.create_workspace(text) to authenticated;
 
 -- ----------------------------------------------------------- accept an invite
 create or replace function public.accept_workspace_invite(p_token_hash text)
-returns public.workspaces language plpgsql security definer set search_path = ''
+returns public.workspaces language plpgsql security definer set search_path = public, extensions, pg_catalog
 as $$
 declare
   v_invite public.workspace_invites;
@@ -112,7 +112,7 @@ returns table (
   id uuid, workspace_id uuid, knowledge_source_id uuid, chunk_index int,
   content text, source_title text, score float
 )
-language sql stable security definer set search_path = ''
+language sql stable security definer set search_path = public, extensions, pg_catalog
 as $$
   with q as (
     select websearch_to_tsquery('english', coalesce(p_query_text, '')) as tsq
