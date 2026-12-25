@@ -1,13 +1,75 @@
-import {useEffect,useState} from 'react'; import {money,fmtDate} from '../lib/helpers'; import {Check,Download,Zap,Receipt} from 'lucide-react';
-const plans=[{name:'Starter',fee:29,included:300,rate:0.06,desc:'For small shops getting started',feats:['300 AI messages included','1 knowledge workspace','Email escalation']},{name:'Growth',fee:79,included:1000,rate:0.04,desc:'For growing support teams',feats:['1,000 AI messages included','Unlimited knowledge sources','Priority escalation & routing','Analytics']},{name:'Scale',fee:199,included:5000,rate:0.02,desc:'For high-volume support',feats:['5,000 AI messages included','Lowest overage rate','Team performance analytics','Dedicated success manager']}];
-export default function Billing(){
- const [data,setData]=useState<any>(null); const [toast,setToast]=useState('');
- const load=()=>fetch('/api/billing').then(r=>r.json()).then(setData); useEffect(()=>{load()},[]); if(!data?.subscription) return <div className='p-8'><div className='h-64 bg-white rounded-3xl animate-pulse'/></div>;
- const sub=data.subscription; const over=Math.max(0,sub.ai_messages_used-sub.included_messages); const usageFee=over*Number(sub.overage_rate); const total=Number(sub.monthly_fee)+usageFee; const pct=Math.min(100,Math.round(sub.ai_messages_used/sub.included_messages*100));
- const note=(m:string)=>{setToast(m); setTimeout(()=>setToast(''),3000)};
- const change=async(p:any)=>{await fetch('/api/billing',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:sub.id,plan_name:p.name,monthly_fee:p.fee,included_messages:p.included,overage_rate:p.rate})}); load(); note(`Switched to ${p.name} — prorated on next invoice`)};
- const pay=async(id:number)=>{await fetch('/api/billing',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({invoice_id:id})}); load(); note('Invoice marked as paid')};
- return <div className='p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6'>{toast&&<div className='fixed bottom-5 right-5 z-50 bg-slate-950 text-white px-4 py-3 rounded-2xl text-sm font-semibold shadow-2xl'>{toast}</div>}<div><h1 className='font-display text-3xl font-bold'>Billing & usage</h1><p className='text-slate-500 mt-1'>Simple model: monthly subscription + pay-as-you-go AI usage.</p></div>
- <div className='grid lg:grid-cols-3 gap-5'><div className='lg:col-span-2 bg-slate-950 text-white rounded-3xl p-6 relative overflow-hidden'><div className='absolute -right-10 -top-10 w-48 h-48 bg-violet-600/30 blur-3xl rounded-full'/><div className='relative'><div className='flex justify-between'><span className='bg-white/10 px-3 py-1 rounded-full text-xs font-bold'>{sub.plan_name} plan · {sub.status}</span><span className='text-white/60 text-sm'>Renews {sub.renewal_date}</span></div><div className='flex items-end gap-2 mt-5'><span className='font-display text-4xl font-bold'>{money(total)}</span><span className='text-white/60 mb-1'>estimated this cycle</span></div><div className='mt-5'><div className='flex justify-between text-sm'><span>{Number(sub.ai_messages_used).toLocaleString()} AI messages used</span><span>{Number(sub.included_messages).toLocaleString()} included</span></div><div className='h-3 bg-white/15 rounded-full mt-2'><div className='h-full bg-gradient-to-r from-amber-300 to-fuchsia-400 rounded-full' style={{width:pct+'%'}}/></div></div><div className='grid sm:grid-cols-3 gap-3 mt-5 text-center'><div className='bg-white/10 rounded-2xl p-3'><div className='font-bold'>{money(sub.monthly_fee)}</div><div className='text-[11px] text-white/60'>Subscription / mo</div></div><div className='bg-white/10 rounded-2xl p-3'><div className='font-bold'>{money(usageFee)}</div><div className='text-[11px] text-white/60'>{over.toLocaleString()} overage msgs</div></div><div className='bg-white/10 rounded-2xl p-3'><div className='font-bold'>{sub.human_handoffs}</div><div className='text-[11px] text-white/60'>Human handoffs</div></div></div></div></div><div className='bg-white rounded-3xl ring-1 ring-slate-100 p-5'><h3 className='font-display font-bold flex gap-2'><Receipt/> How you're charged</h3><ul className='text-sm text-slate-600 space-y-2.5 mt-3'><li>• Flat <b>{money(sub.monthly_fee)}/mo</b> for the {sub.plan_name} plan</li><li>• First {Number(sub.included_messages).toLocaleString()} AI messages included</li><li>• Then <b>{money(sub.overage_rate)} per AI message</b></li><li>• Human escalations included — staff time is yours, not metered</li></ul></div></div>
- <h2 className='font-display text-xl font-bold'>Change plan</h2><div className='grid md:grid-cols-3 gap-4'>{plans.map(p=>{const cur=sub.plan_name===p.name; return <div key={p.name} className={`rounded-3xl p-5 ring-2 bg-white ${cur?'ring-violet-600 shadow-xl shadow-violet-100':'ring-slate-100'}`}><div className='flex justify-between'><b className='font-display text-lg'>{p.name}</b>{cur&&<span className='text-[11px] bg-violet-600 text-white px-2 py-1 rounded-full font-bold'>CURRENT</span>}</div><p className='text-sm text-slate-500'>{p.desc}</p><div className='mt-4'><span className='font-display text-3xl font-bold'>${p.fee}</span><span className='text-slate-400'>/mo</span></div><p className='text-xs text-slate-500'>+ ${p.rate.toFixed(2)}/msg after {p.included.toLocaleString()}</p><ul className='space-y-2 mt-4 text-sm'>{p.feats.map(f=><li key={f} className='flex gap-2'><Check size={16} className='text-emerald-600 shrink-0'/>{f}</li>)}</ul><button disabled={cur} onClick={()=>change(p)} className={`w-full mt-5 py-2.5 rounded-xl font-bold text-sm ${cur?'bg-slate-100 text-slate-400':'bg-slate-950 text-white'}`}>{cur?'Current plan':'Switch to '+p.name}</button></div>})}</div>
- <div className='bg-white rounded-3xl ring-1 ring-slate-100 overflow-hidden'><div className='p-5 font-display font-bold'>Invoices</div><div className='overflow-x-auto'><table className='w-full text-sm min-w-[600px]'><thead className='bg-slate-50 text-left text-xs uppercase text-slate-400'><tr><th className='p-4'>Invoice</th><th>Description</th><th>Due</th><th>Amount</th><th>Status</th><th/></tr></thead><tbody className='divide-y'>{data.invoices.map((inv:any)=><tr key={inv.id}><td className='p-4 font-bold'>{inv.invoice_number}</td><td>{inv.description}</td><td>{inv.due_date}</td><td className='font-bold'>{money(inv.amount)}</td><td><span className={`px-2 py-1 rounded-full text-[11px] font-bold ${inv.status==='paid'?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700'}`}>{inv.status}</span></td><td className='pr-4'>{inv.status!=='paid'&&<button onClick={()=>pay(inv.id)} className='bg-violet-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold'>Pay now</button>}</td></tr>)}</tbody></table></div></div></div>}
+import { useEffect, useState } from 'react';
+import { Check, Zap, Receipt, AlertTriangle, CreditCard } from 'lucide-react';
+import { money } from '../lib/helpers';
+import { apiFetch, apiJson } from '../lib/api';
+
+export default function Billing() {
+  const [data, setData] = useState<any>(null);
+  const [toast] = useState(() => { const p = new URLSearchParams(window.location.search); return p.get('checkout') === 'success' ? 'Checkout completed — your subscription updates automatically once the payment provider webhook arrives (usually seconds). Refresh in a moment if the plan has not changed yet.' : p.get('checkout') === 'cancelled' ? 'Checkout cancelled — nothing was charged.' : ''; });
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  const load = () => apiFetch('/api/billing').then(async (r) => {
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d?.error?.message || 'Could not load billing');
+    setData(d);
+  }).catch((e) => setError(e.message));
+  useEffect(() => { load(); }, []);
+
+  const act = async (action: string, plan?: string) => {
+    setBusy(action); setError('');
+    try {
+      const r = await apiJson('/api/billing', { method: 'POST', body: { action, plan } });
+      if (r.url) window.location.href = r.url;
+    } catch (e: any) { setError(e?.message || 'Billing action failed'); }
+    finally { setBusy(''); }
+  };
+
+  if (error && !data) return <div className='p-8'><div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl p-4 text-sm flex gap-2'><AlertTriangle size={16} />Billing unavailable: {error}</div></div>;
+  if (!data) return <div className='p-8'><div className='h-64 bg-white rounded-3xl animate-pulse' /></div>;
+
+  const sub = data.subscription || {};
+  const usage = data.usage || {};
+  const pct = Math.min(100, Math.round(((usage.ai_messages_used || 0) / Math.max(1, usage.included_messages || 1)) * 100));
+
+  return (
+    <div className='p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto space-y-6'>
+      <div><h1 className='font-display text-3xl font-bold'>Billing &amp; usage</h1>
+        <p className='text-slate-500 mt-1'>Current plan: <b className='capitalize'>{sub.plan_name || 'trial'}</b> · status <b>{sub.status || 'trialing'}</b>. Plan changes happen through hosted checkout; invoice status is updated only by verified payment-provider webhooks — never by this page.</p></div>
+
+      {toast && <div role='status' className='bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm'>{toast}</div>}
+      {error && <div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm flex gap-2'><AlertTriangle size={16} />{error}</div>}
+      {!data.billing_configured && <div className='bg-amber-50 ring-1 ring-amber-200 text-amber-800 rounded-2xl px-4 py-3 text-sm'>Payments are not configured on this server yet (no STRIPE_SECRET_KEY). Checkout buttons will explain this instead of simulating a purchase. See docs/BILLING_GUIDE.md.</div>}
+
+      <div className='bg-white rounded-3xl ring-1 ring-slate-100 p-5'>
+        <div className='flex justify-between text-sm'><span className='font-bold flex gap-2 items-center'><Zap size={16} className='text-violet-600' /> AI messages this period</span><span>{usage.ai_messages_used || 0} / {usage.included_messages || 0} included</span></div>
+        <div className='h-3 bg-slate-100 rounded-full mt-3 overflow-hidden'><div className={`h-full ${pct >= 90 ? 'bg-rose-500' : 'bg-gradient-to-r from-violet-600 to-fuchsia-400'}`} style={{ width: `${pct}%` }} /></div>
+        <div className='flex flex-wrap gap-4 mt-3 text-sm text-slate-500'><span>Agents: {usage.agents} / {usage.max_agents}</span><span>Seats: {usage.seats} / {usage.max_seats}</span><span>Remaining messages: {usage.remaining}</span></div>
+        <button disabled={!!busy} onClick={() => act('portal')} className='mt-4 bg-slate-950 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex gap-2 items-center disabled:opacity-50'><CreditCard size={16} /> {busy === 'portal' ? 'Opening…' : 'Manage subscription in billing portal'}</button>
+      </div>
+
+      <div className='grid md:grid-cols-3 gap-4'>
+        {(data.plans || []).filter((p: any) => p.key !== 'trial').map((p: any) => (
+          <div key={p.key} className={`bg-white rounded-3xl ring-1 p-5 ${sub.plan_name === p.key ? 'ring-violet-400' : 'ring-slate-100'}`}>
+            <div className='font-display font-bold text-lg'>{p.name}</div>
+            <div className='mt-2'><span className='text-3xl font-display font-bold'>${p.priceUsd}</span><span className='text-slate-400 text-sm'>/month</span></div>
+            <ul className='mt-4 space-y-2 text-sm text-slate-600'>{p.features.map((f: string) => <li key={f} className='flex gap-2'><Check size={15} className='text-emerald-600 mt-0.5 shrink-0' />{f}</li>)}</ul>
+            <p className='text-xs text-slate-400 mt-3'>{p.includedMessages.toLocaleString()} AI messages · {p.maxAgents} agent(s) · {p.maxSeats} seats</p>
+            <button disabled={!!busy || sub.plan_name === p.key} onClick={() => act('checkout', p.key)} className='mt-4 w-full bg-violet-600 disabled:opacity-40 text-white font-bold py-2.5 rounded-xl text-sm'>
+              {sub.plan_name === p.key ? 'Current plan' : busy === 'checkout' ? 'Redirecting to checkout…' : `Subscribe — $${p.priceUsd}/mo`}
+            </button>
+            {!p.price_configured && <p className='text-[11px] text-amber-600 mt-2'>No payment-provider price configured for this plan yet (STRIPE_PRICE_{p.key.toUpperCase()}).</p>}
+          </div>
+        ))}
+      </div>
+
+      <div className='bg-white rounded-3xl ring-1 ring-slate-100 overflow-hidden'>
+        <div className='p-5 font-display font-bold flex gap-2 items-center'><Receipt size={18} /> Invoices <span className='text-xs text-slate-400 font-normal'>(read-only — synced from verified payment events)</span></div>
+        <div className='overflow-x-auto'><table className='w-full text-sm min-w-[620px]'><thead className='bg-slate-50 text-left text-xs uppercase text-slate-400'><tr><th className='p-4'>Invoice</th><th>Description</th><th>Amount</th><th>Status</th><th>Issued</th></tr></thead>
+          <tbody className='divide-y'>{(data.invoices || []).length === 0 && <tr><td colSpan={5} className='p-4 text-slate-400'>No invoices yet.</td></tr>}
+            {(data.invoices || []).map((inv: any) => <tr key={inv.id}><td className='p-4 font-bold'>{inv.invoice_number}{inv.hosted_url && <> · <a className='text-violet-600 hover:underline' href={inv.hosted_url} target='_blank' rel='noreferrer'>provider page</a></>}</td><td>{inv.description}</td><td className='font-bold'>{money(inv.amount)} {inv.currency || ''}</td><td><span className={`px-2 py-1 rounded-full text-[11px] font-bold ${inv.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{inv.status}</span></td><td>{inv.created_at ? new Date(inv.created_at).toLocaleDateString() : '—'}</td></tr>)}
+          </tbody></table></div>
+      </div>
+    </div>
+  );
+}

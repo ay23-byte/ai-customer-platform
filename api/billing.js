@@ -1,9 +1,70 @@
-import supabase from './db-client.js';
-export default async function handler(req,res){
- res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization'); if(req.method==='OPTIONS') return res.status(204).end();
- try{
-  if(req.method==='GET'){ const [s,i]=await Promise.all([supabase.from('subscriptions').select('*').limit(1),supabase.from('invoices').select('*').order('created_at',{ascending:false})]); return res.status(200).json({subscription:(s.data||[])[0]||null,invoices:i.data||[]}); }
-  if(req.method==='PUT'){ const b=req.body||{}; if(b.invoice_id){ const {data,error}=await supabase.from('invoices').update({status:'paid'}).eq('id',b.invoice_id).select().single(); if(error) throw error; return res.status(200).json(data); } if(b.plan_name){ const {data,error}=await supabase.from('subscriptions').update({plan_name:b.plan_name,monthly_fee:b.monthly_fee,included_messages:b.included_messages,overage_rate:b.overage_rate}).eq('id',b.id).select().single(); if(error) throw error; return res.status(200).json(data); } return res.status(400).json({error:'Nothing to update'}); }
-  return res.status(405).json({error:'Method not allowed'});
- }catch(err){ console.error(err); return res.status(500).json({error:err.message}); }
+import { handleCors, sendJson, sendError, readBody, badRequest } from './_lib/http.js';
+import { requireWorkspace } from './_lib/auth.js';
+import { serviceDb } from './_lib/db.js';
+import { PLANS, createCheckoutSession, createPortalSession } from './_lib/billing.js';
+import { messagesUsedInPeriod } from './_lib/usage.js';
+import { appUrl, isBillingConfigured } from './_lib/env.js';
+import { logAudit } from './_lib/audit.js';
+
+/**
+ * Billing API. Payment state changes ONLY from verified Stripe webhook
+ * events (see api/billing-webhook.js). There is deliberately NO endpoint
+ * that marks an invoice paid or changes a plan based on a browser request.
+ * POST {action:'checkout', plan} -> hosted Stripe Checkout URL
+ * POST {action:'portal'}        -> Stripe billing portal URL
+ */
+export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
+  try {
+    if (req.method === 'GET') {
+      const ctx = await requireWorkspace(req, { permission: 'billing:read' });
+      const db = serviceDb();
+      const [{ data: subscription }, { data: invoices }, { count: agentCount }, { count: seatCount }] = await Promise.all([
+        db.from('subscriptions').select('*').eq('workspace_id', ctx.workspaceId).maybeSingle(),
+        db.from('invoices').select('*').eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(50),
+        db.from('agents').select('id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId),
+        db.from('workspace_members').select('user_id', { count: 'exact', head: true }).eq('workspace_id', ctx.workspaceId),
+      ]);
+      const used = subscription ? await messagesUsedInPeriod(db, ctx.workspaceId, subscription) : 0;
+      const plan = PLANS[subscription?.plan_name || 'trial'] || PLANS.trial;
+      return sendJson(res, 200, {
+        subscription: subscription || { plan_name: 'trial', status: 'trialing' },
+        invoices: invoices || [],
+        plans: Object.values(PLANS).map((p) => ({ ...p, price_configured: p.key === 'trial' ? true : Boolean(process.env[`STRIPE_PRICE_${p.key.toUpperCase()}`]) })),
+        billing_configured: isBillingConfigured(),
+        usage: { ai_messages_used: used, included_messages: plan.includedMessages, remaining: Math.max(0, plan.includedMessages - used), agents: agentCount || 0, max_agents: plan.maxAgents, seats: seatCount || 0, max_seats: plan.maxSeats },
+      });
+    }
+
+    if (req.method === 'POST') {
+      const ctx = await requireWorkspace(req, { permission: 'billing:manage' });
+      const body = await readBody(req);
+      const base = appUrl() || `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host || 'localhost'}`;
+      if (body.action === 'portal') {
+        const { data: sub } = await serviceDb().from('subscriptions').select('provider_customer_id').eq('workspace_id', ctx.workspaceId).maybeSingle();
+        const session = await createPortalSession({ customerId: sub?.provider_customer_id, returnUrl: `${base}/?view=billing` });
+        await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'billing.portal_opened' });
+        return sendJson(res, 200, { url: session.url });
+      }
+      if (body.action === 'checkout') {
+        const planKey = String(body.plan || '');
+        if (!PLANS[planKey] || planKey === 'trial') throw badRequest('plan must be one of: starter, professional, business');
+        const { data: workspace } = await serviceDb().from('workspaces').select('*').eq('id', ctx.workspaceId).single();
+        const session = await createCheckoutSession({
+          workspaceId: ctx.workspaceId, workspace, planKey,
+          successUrl: `${base}/?view=billing&checkout=success`,
+          cancelUrl: `${base}/?view=billing&checkout=cancelled`,
+          customerEmail: ctx.user.email,
+        });
+        await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'billing.checkout_started', metadata: { plan: planKey } });
+        return sendJson(res, 200, { url: session.url, session_id: session.id });
+      }
+      throw badRequest('Unknown action — use checkout or portal');
+    }
+
+    if (req.method === 'PUT' || req.method === 'DELETE') {
+      return sendJson(res, 410, { error: { code: 'gone', message: 'Plans and invoice status cannot be changed from the browser. Use hosted checkout; subscription state is updated by verified payment-provider webhooks.' } });
+    }
+    return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'Method not allowed' } });
+  } catch (e) { sendError(res, e); }
 }

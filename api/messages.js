@@ -1,9 +1,49 @@
-import supabase from './db-client.js';
-export default async function handler(req,res){
- res.setHeader('Access-Control-Allow-Origin','*'); res.setHeader('Access-Control-Allow-Methods','GET, POST, PUT, DELETE, OPTIONS'); res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization'); if(req.method==='OPTIONS') return res.status(204).end();
- try{
-  if(req.method==='GET'){ const cid=req.query.conversation_id; let q=supabase.from('messages').select('*').order('created_at',{ascending:true}); if(cid) q=q.eq('conversation_id',Number(cid)); const {data,error}=await q; if(error) throw error; return res.status(200).json(data); }
-  if(req.method==='POST'){ const b=req.body||{}; if(!b.conversation_id||!b.content) return res.status(400).json({error:'conversation_id and content required'}); const {data,error}=await supabase.from('messages').insert({conversation_id:b.conversation_id,sender:b.sender||'agent',content:b.content,confidence:b.confidence||null,source_title:b.source_title||''}).select().single(); if(error) throw error; await supabase.from('conversations').update({updated_at:new Date().toISOString(), ...(b.sender==='agent'?{status:'in_progress'}:{})}).eq('id',b.conversation_id); return res.status(201).json(data); }
-  return res.status(405).json({error:'Method not allowed'});
- }catch(err){ console.error(err); return res.status(500).json({error:err.message}); }
+import { handleCors, sendJson, sendError, readBody, queryOf, notFound } from './_lib/http.js';
+import { requireWorkspace } from './_lib/auth.js';
+import { reqString, reqUuid } from './_lib/validate.js';
+import { serviceDb } from './_lib/db.js';
+import { logAudit } from './_lib/audit.js';
+
+/** Authenticated staff messaging. Staff may only post as `agent` — posting
+ * as `ai`/`customer` via this endpoint is rejected (no transcript spoofing). */
+export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
+  try {
+    const q = queryOf(req);
+    if (req.method === 'GET') {
+      const ctx = await requireWorkspace(req, { permission: 'conversations:read' });
+      if (!q.conversation_id) return sendJson(res, 400, { error: { code: 'bad_request', message: 'conversation_id required' } });
+      const { data: conv } = await ctx.db.from('conversations').select('id')
+        .eq('id', q.conversation_id).eq('workspace_id', ctx.workspaceId).maybeSingle();
+      if (!conv) throw notFound('Conversation not found in this workspace');
+      const { data, error } = await ctx.db.from('messages').select('*')
+        .eq('conversation_id', conv.id).eq('workspace_id', ctx.workspaceId)
+        .order('created_at', { ascending: true }).limit(500);
+      if (error) throw error;
+      return sendJson(res, 200, data || []);
+    }
+    if (req.method === 'POST') {
+      const ctx = await requireWorkspace(req, { permission: 'conversations:reply' });
+      const body = await readBody(req);
+      const conversationId = reqUuid(body, 'conversation_id');
+      const content = reqString(body, 'content', { max: 10000 });
+      if (body.sender && body.sender !== 'agent') {
+        return sendJson(res, 400, { error: { code: 'bad_request', message: 'Staff endpoint only accepts sender=agent' } });
+      }
+      const { data: conv } = await ctx.db.from('conversations').select('id, status')
+        .eq('id', conversationId).eq('workspace_id', ctx.workspaceId).maybeSingle();
+      if (!conv) throw notFound('Conversation not found in this workspace');
+      // Insert via service client (message inserts are server-only under RLS)
+      // after membership + conversation ownership checks above.
+      const { data, error } = await serviceDb().from('messages').insert({
+        workspace_id: ctx.workspaceId, conversation_id: conversationId, sender: 'agent', content,
+      }).select().single();
+      if (error) throw error;
+      await serviceDb().from('conversations').update({ updated_at: new Date().toISOString(), status: conv.status === 'escalated' ? 'in_progress' : conv.status })
+        .eq('id', conversationId).eq('workspace_id', ctx.workspaceId);
+      await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'message.agent_sent', targetType: 'conversation', targetId: conversationId });
+      return sendJson(res, 201, data);
+    }
+    return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'Method not allowed' } });
+  } catch (e) { sendError(res, e); }
 }

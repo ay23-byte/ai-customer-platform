@@ -1,73 +1,92 @@
-# React + TypeScript + Vite
+# ResolveAI — AI Customer Support Platform
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Multi-tenant SaaS that lets a business train an AI support agent on its own
+knowledge, embed it on any website, and escalate to humans when the AI
+shouldn't answer. Built with React + Vite + Tailwind, Supabase
+(Postgres + pgvector + Auth), serverless API functions, real LLM providers
+(OpenAI / Anthropic / Gemini / OpenAI-compatible), and Stripe billing.
 
-Currently, two official plugins are available:
+> **Status:** hardened platform code-complete with a full test/CI harness.
+> Live deployment requires your own Supabase project, an AI provider key,
+> and Stripe keys — without them the app honestly reports "not configured"
+> instead of showing demo data. See `docs/COMMERCIAL_READINESS.md` for the
+> per-milestone audit (34 milestones, no blocked item marked complete).
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **Accounts & workspaces** — Supabase Auth (email, verification, reset,
+  Google OAuth), isolated workspaces, 5-role RBAC with invites.
+- **Knowledge base (RAG)** — PDF/DOCX/TXT/MD/CSV uploads, website URL
+  ingestion (SSRF-guarded), FAQ/text; chunking + embeddings + hybrid
+  pgvector/tsvector retrieval, dedupe, reindexing, citations.
+- **Real AI chat** — provider abstraction with streaming, fallback chain,
+  timeouts/retries, token + cost accounting, groundedness-gated answers:
+  unsupported questions escalate to a human ticket instead of being invented.
+- **Embeddable widget** — Shadow-DOM JS widget, theming/logo/suggestions,
+  allowed-domain controls, scoped public keys, human-handoff button.
+- **Support operations** — inbox, tickets (assignment, priority, internal
+  notes), team management, real analytics (with CSV export).
+- **Billing** — Stripe hosted checkout + portal; state changes only from
+  signature-verified, idempotent webhooks; plan limits enforced server-side.
+- **Security** — Postgres RLS on every tenant table, audited sensitive
+  actions, sanitized errors, rate limiting, origin-allowlist CORS.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Quick start
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm ci --ignore-scripts
+cp .env.example .env   # fill in Supabase + at least one AI provider key
+# apply supabase/migrations/0001..0004 to your Supabase project
+npm run dev            # http://localhost:5173  (+ /api/health to check config)
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Without env vars the UI loads and explains exactly what is missing — there is
+no demo mode and no fake data.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## Scripts
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Vite dev server (also mounts `api/*.js` locally) |
+| `npm run build` | Typecheck + production build |
+| `npm run lint` | ESLint (0 errors; legacy `any` warnings tracked) |
+| `npm run typecheck` | `tsc -b` |
+| `npm test` | Vitest unit + API import-graph tests |
+
+## Documentation
+
+| Doc | Contents |
+|---|---|
+| `docs/ARCHITECTURE.md` | System design, request lifecycle, AI subsystem |
+| `docs/REPOSITORY_AUDIT.md` | Original prototype findings by severity |
+| `docs/SECURITY_MODEL.md` / `SECURITY_AUDIT.md` | Threat model + OWASP audit |
+| `docs/IMPLEMENTATION_LEDGER.md` | 34-milestone status with evidence |
+| `docs/API_REFERENCE.md` | Every endpoint + analytics definitions |
+| `docs/DATABASE_SCHEMA.md` | Tables, RLS, RPCs, legacy-upgrade path |
+| `docs/DEPLOYMENT_GUIDE.md` | Environments, deploy, rollback |
+| `docs/USER_GUIDE.md` | End-user guide |
+| `docs/BILLING_GUIDE.md` | Stripe setup, plans, reconciliation |
+| `docs/AI_EVALUATION_REPORT.md` | Eval dataset, runner, honest BLOCKED live scores |
+| `docs/PERFORMANCE_REPORT.md` · `COST_ANALYSIS.md` | Budgets/load plan · unit economics |
+| `docs/COMMERCIAL_READINESS.md` · `LAUNCH_CHECKLIST.md` | Launch gates |
+| `docs/INCIDENT_RESPONSE.md` · `docs/legal/` | Ops playbook · legal drafts (REQUIRES COUNSEL) |
+
+## Environment variables
+
+See `.env.example` — Supabase (`SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+server-only `SUPABASE_SERVICE_ROLE_KEY`), browser-safe
+`VITE_SUPABASE_URL`/`VITE_SUPABASE_ANON_KEY`, `APP_URL`, AI provider keys
+(`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `GEMINI_API_KEY`), and Stripe
+(`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_*`).
+
+## Repository layout
+
+```
+api/            Serverless endpoints (Vercel) — same handlers run in dev
+api/_lib/       http/auth/rbac/db/validate/audit/usage/billing/ingest + ai/
+src/            React SPA (auth-gated dashboard)
+public/widget.js  Embeddable customer-site widget
+supabase/       Migrations 0001–0004 + RLS isolation test script
+tests/          Vitest suites        evals/   AI evaluation dataset
+docs/           Documentation set    scripts/  dev adapter + eval runner
 ```
