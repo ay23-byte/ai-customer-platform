@@ -27,7 +27,7 @@ const NAV: { id: View; label: string; icon: any }[] = [
   { id: 'inbox', label: 'Inbox & Escalations', icon: Inbox },
   { id: 'tickets', label: 'Tickets', icon: Ticket },
   { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'team', label: 'Team', icon: Users },
+  { id: 'team', label: 'Support Team', icon: Users },
   { id: 'widget', label: 'Widget', icon: Code2 },
   { id: 'integrations', label: 'Integrations', icon: Globe },
   { id: 'billing', label: 'Billing & Usage', icon: CreditCard },
@@ -89,18 +89,18 @@ function Shell() {
         ) : <div className='font-bold text-sm mt-0.5'>{current?.name || '—'}</div>}
         <div className='text-xs text-white/50'>{current ? `${current.role} role` : ''}</div>
       </div>
-      <nav className='mt-5 space-y-1 flex-1 overflow-y-auto' aria-label='Main'>
+      <nav className='mt-5 space-y-1 flex-1 overflow-y-auto min-h-0 no-scrollbar' aria-label='Main'>
         {NAV.map((n) => {
           const active = view === n.id;
           return (
-            <button key={n.id} onClick={() => { setView(n.id); setMobile(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${active ? 'bg-violet-600 text-white shadow-lg shadow-violet-950/40' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
+            <button key={n.id} onClick={() => { setView(n.id); setMobile(false); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition ${active ? 'bg-gradient-to-r from-violet-600 to-purple-600 text-white shadow-lg shadow-violet-950/40' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
               <n.icon size={18} />{n.label}
               {n.id === 'inbox' && esc > 0 && <span className='ml-auto bg-rose-500 text-white text-[10px] px-2 py-0.5 rounded-full font-bold'>{esc} escalated</span>}
             </button>
           );
         })}
       </nav>
-      <div className='bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 ring-1 ring-white/10 rounded-2xl p-4'>
+      <div className='mt-3 shrink-0 bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 ring-1 ring-white/10 rounded-2xl p-4'>
         <div className='flex gap-2 font-bold text-sm'><Sparkles className='text-amber-300' size={17} /> Embed your agent</div>
         <p className='text-xs text-white/60 mt-1'>Add the widget snippet to your site; conversations land here automatically.</p>
         <button onClick={() => { setView('widget'); setMobile(false); }} className='mt-3 w-full bg-white text-slate-950 text-xs font-bold py-2 rounded-lg'>Get install snippet</button>
@@ -117,18 +117,18 @@ function Shell() {
   if (!workspaces.length) return <Onboarding onDone={() => { setLoadingWs(true); void reloadWorkspaces(); }} />;
 
   return (
-    <div className='min-h-screen lg:flex bg-[#F4F5FA]'>
-      <aside className='hidden lg:flex flex-col w-[268px] shrink-0 bg-slate-950 text-white p-4 sticky top-0 h-screen'>{sidebarContent()}</aside>
+    <div className='resolve-shell min-h-screen lg:flex bg-[#F4F5FA]'>
+      <aside className='resolve-sidebar hidden lg:flex flex-col w-[260px] shrink-0 bg-slate-950 text-white p-4 sticky top-0 h-screen'>{sidebarContent()}</aside>
       {mobile && (
         <div className='fixed inset-0 z-50 flex'>
           <div className='w-[280px] bg-slate-950 text-white p-4 h-full overflow-auto'>{sidebarContent()}</div>
           <button className='flex-1 bg-black/50' onClick={() => setMobile(false)} aria-label='Close menu'><X className='text-white m-4' /></button>
         </div>
       )}
-      <main className='flex-1 min-w-0'>
-        <header className='sticky top-0 z-30 bg-[#F4F5FA]/85 backdrop-blur border-b border-slate-200/70 px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3'>
+      <main className='resolve-main flex-1 min-w-0'>
+        <header className='resolve-header sticky top-0 z-30 bg-[#F4F5FA]/85 backdrop-blur border-b border-slate-200/70 px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3'>
           <button className='lg:hidden bg-white ring-1 ring-slate-200 p-2 rounded-xl' onClick={() => setMobile(true)} aria-label='Open menu'><Menu size={18} /></button>
-          <div className='relative flex-1 max-w-md hidden sm:block'>
+          <div className='relative flex-1 max-w-lg hidden sm:block'>
             <Search className='absolute left-3 top-2.5 text-slate-400' size={17} />
             <input placeholder='Search in Inbox / Knowledge…' className='w-full bg-white ring-1 ring-slate-200 rounded-xl pl-9 pr-3 py-2 text-sm outline-none focus:ring-violet-400' aria-label='Search' onKeyDown={(e) => { if (e.key === 'Enter') setView(e.currentTarget.value ? 'inbox' : view); }} />
           </div>
