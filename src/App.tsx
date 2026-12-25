@@ -316,7 +316,7 @@ function Shell() {
           </div>
         </header>
 
-        {view === 'dashboard' && <Dashboard go={setView} workspaceName={current?.name} userLabel={auth.user?.email} />}
+        {view === 'dashboard' && <Dashboard go={setView} workspaceName={current?.name} userLabel={auth.user?.user_metadata?.display_name || auth.user?.email} />}
         {view === 'agents' && <Team focus="agents" />}
         {view === 'knowledge' && <Knowledge focusId={focusKb} />}
         {view === 'playground' && <Playground go={setView} />}

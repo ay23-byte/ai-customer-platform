@@ -44,10 +44,10 @@ export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
   const maxViews = Math.max(...SAMPLE_KNOWLEDGE.map((k) => k.views));
 
   const kpis = [
-    { label: 'Sample conversations', value: String(total), icon: MessageSquare, cls: 'bg-violet-100 text-violet-700' },
-    { label: 'Sample resolution rate', value: `${rate}%`, icon: TrendingUp, cls: 'bg-emerald-100 text-emerald-700' },
-    { label: 'Sample escalations', value: String(escalated), icon: TriangleAlert, cls: 'bg-rose-100 text-rose-700' },
-    { label: 'Sample knowledge sources', value: String(SAMPLE_KNOWLEDGE.length), icon: BookOpen, cls: 'bg-amber-100 text-amber-700' },
+    { label: 'Conversations', value: String(total), sub: 'all channels', icon: MessageSquare, cls: 'bg-violet-100 text-violet-700' },
+    { label: 'AI resolution rate', value: `${rate}%`, sub: `${resolved} solved without staff`, icon: TrendingUp, cls: 'bg-emerald-100 text-emerald-700' },
+    { label: 'Needs human help', value: String(escalated), sub: 'escalated tickets', icon: TriangleAlert, cls: 'bg-rose-100 text-rose-700' },
+    { label: 'Knowledge sources', value: String(SAMPLE_KNOWLEDGE.length), sub: 'sample sources', icon: BookOpen, cls: 'bg-amber-100 text-amber-700' },
   ];
 
   return (
@@ -64,7 +64,7 @@ export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
 
       <div>
         <p className='text-xs font-bold tracking-[.18em] text-violet-600 uppercase'>Demo · Nimbus Outfitters (sample business)</p>
-        <h1 className='font-display text-3xl sm:text-4xl font-bold mt-1'>Sample support overview</h1>
+        <h1 className='font-display text-3xl sm:text-4xl font-bold mt-1'>Good morning, Demo User 👋</h1>
         <p className='text-slate-500 mt-1'>This is exactly how the live dashboard looks with real data — same layout, same components, different (real) numbers.</p>
       </div>
 
@@ -72,7 +72,7 @@ export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
         {kpis.map((k) => (
           <div key={k.label} className='bg-white rounded-3xl ring-1 ring-slate-100 p-5 shadow-sm flex items-center gap-4'>
             <div className={`w-11 h-11 rounded-2xl grid place-items-center ${k.cls}`}><k.icon size={20} /></div>
-            <div><div className='font-display text-2xl font-bold leading-none'>{k.value}</div><div className='text-xs text-slate-500 mt-1'>{k.label}</div></div>
+            <div><div className='font-display text-2xl font-bold leading-none'>{k.value}</div><div className='text-xs text-slate-500 mt-1'>{k.label}</div><div className='text-[11px] text-slate-400'>{k.sub}</div></div>
           </div>
         ))}
       </div>
