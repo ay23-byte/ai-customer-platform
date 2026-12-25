@@ -1,4 +1,5 @@
-import { handleCors, sendJson, sendError, readBody, enforceRateLimit, notFound } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, notFound } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { reqString, optUuid } from './_lib/validate.js';
@@ -17,7 +18,7 @@ export default async function handler(req, res) {
     const body = await readBody(req);
     const question = reqString(body, 'question', { max: 4000 });
     const ctx = await requireWorkspace(req, { permission: 'conversations:reply' });
-    enforceRateLimit(req, res, `chat:${ctx.user.id}`, { limit: 60, windowMs: 60_000 });
+    await enforceRateLimit(req, res, `chat:${ctx.user.id}`, { limit: 60, windowMs: 60_000 });
     const db = serviceDb();
 
     let agentRow = null;

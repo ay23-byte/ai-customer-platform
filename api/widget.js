@@ -1,4 +1,5 @@
-import { handleCors, sendJson, sendError, enforceRateLimit, clientIp } from './_lib/http.js';
+import { handleCors, sendJson, sendError, clientIp } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { serviceDb } from './_lib/db.js';
 import { notFound } from './_lib/http.js';
 
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
   if (handleCors(req, res, { publicWidget: true, methods: 'GET, OPTIONS' })) return;
   try {
     if (req.method !== 'GET') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'GET only' } });
-    enforceRateLimit(req, res, `widget-config:${clientIp(req)}`, { limit: 120, windowMs: 60_000 });
+    await enforceRateLimit(req, res, `widget-config:${clientIp(req)}`, { limit: 120, windowMs: 60_000 });
     const key = req.query?.key || new URL(req.url || '/', 'http://internal').searchParams.get('key');
     const widget = await loadWidgetByKey(key);
     if (!widget) throw notFound('Unknown widget key');

@@ -17,7 +17,7 @@ and passing unit tests alone was never claimed as commercial readiness).
 | FINAL-002 | Live AI / RAG verification | **BLOCKED** | No `OPENAI_*`/`ANTHROPIC_*`/`GEMINI_*` credentials. Eval runner exits 2 (BLOCKED) by design until `AI_EVAL_BASE_URL` + token exist. No results fabricated. |
 | FINAL-003 | Real subscription verification (Stripe sandbox) | **BLOCKED** | No `STRIPE_*` sandbox credentials. Webhook-only billing code exists from prior phases; live sandbox checkout/webhook round-trip not yet exercised. |
 | FINAL-004 | Missing integrations (email, Shopify, Slack, WhatsApp…) | **BLOCKED** (code framework exists) | No Resend/SMTP/Shopify/Slack/WhatsApp credentials. Email + website embedding prioritized when credentials land. |
-| FINAL-005 | Production security hardening | In progress | Prior: CSP/headers, SSRF guards, RBAC, audit log, secret scan in CI. Remaining: persistent distributed rate limiting, dependency audit gate, upload malware scanning decision — tracked below. |
+| FINAL-005 | Production security hardening | In progress (2026-12-25 batch landed) | Done this batch: persistent DB-backed rate limiting (migration 0005, RPC verified 39/39 harness checks; in-memory fallback), CSP header in vercel.json, vitest 3→5 clearing 2 critical tinypool advisories (npm audit: 0 vulnerabilities) + CI audit gate. Remaining: upload malware scanning (no AV service configured — mitigation is type/size allowlist + parse-only handling; ClamAV sidecar documented as deployment requirement), hosted-environment verification of CSP. |
 | FINAL-006 | Playwright E2E | **BLOCKED** on staging credentials | No disposable staging Supabase project. Suite to be scaffolded so it runs in CI the moment staging secrets exist; never silently skipped-as-pass. |
 | FINAL-007 | Performance & reliability | Partially blocked | Local EXPLAIN ANALYZE recorded (FINAL-001). Load tests need staging; Sentry/uptime need accounts. Backup/restore verified locally (FINAL-001). |
 | FINAL-008 | Marketing website | Not started | Independent of credentials; scheduled after FINAL-005/006 scaffolding. No fabricated testimonials/stats permitted. |
@@ -98,11 +98,15 @@ npm test            # 76 unit tests
 npm run typecheck
 npm run lint
 npm run build
-python3 scripts/verify-postgres.py   # 34 real-PostgreSQL checks (needs pgvector)
+python3 scripts/verify-postgres.py   # 39 real-PostgreSQL checks (needs pgvector)
 ```
 
 ## Change log
 
+- 2026-12-25 — FINAL-005 batch: persistent distributed rate limiting
+  (`0005_rate_limits.sql` + `api/_lib/ratelimit.js`, fallback retained),
+  CSP header, vitest upgrade clearing critical audit advisories, CI
+  `npm audit --audit-level=high` gate. Harness now 39/39; unit tests 80/80.
 - 2026-12-25 — FINAL-001 DB layer: real-PostgreSQL harness (34/34), legacy
   serial→uuid conversion script executed in harness, `search_path` runtime
   bug in 0004 found and fixed. Hosted-auth portion BLOCKED (no credentials).

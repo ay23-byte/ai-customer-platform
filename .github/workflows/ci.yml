@@ -52,6 +52,8 @@ jobs:
             exit 1
           fi
           echo "No committed secrets detected."
+      - name: Dependency audit (fail on high/critical advisories)
+        run: npm audit --audit-level=high
 
   postgres-verify:
     name: postgres · migrations + RLS on real PostgreSQL

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { handleCors, sendJson, sendError, readBody, requireMethod, enforceRateLimit } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, requireMethod } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { requireUser, requireWorkspace } from './_lib/auth.js';
 import { badRequest, forbidden, notFound } from './_lib/http.js';
 import { reqString, optString, optEnum, reqEmail, reqUuid } from './_lib/validate.js';
@@ -63,7 +64,7 @@ async function listMembers(req, res) {
 
 async function invite(req, res) {
   const ctx = await requireWorkspace(req, { permission: 'members:manage' });
-  enforceRateLimit(req, res, `invite:${ctx.user.id}`, { limit: 20, windowMs: 3600_000 });
+  await enforceRateLimit(req, res, `invite:${ctx.user.id}`, { limit: 20, windowMs: 3600_000 });
   const body = await readBody(req);
   const email = reqEmail(body);
   const role = optEnum(body, 'role', ROLES.filter((r) => r !== 'owner'), { fallback: 'agent' });

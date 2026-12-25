@@ -1,4 +1,5 @@
-import { handleCors, sendJson, sendError, readBody, enforceRateLimit, clientIp, badRequest, notFound } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, clientIp, badRequest, notFound } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { serviceDb } from './_lib/db.js';
 import { reqString, optString, optUuid } from './_lib/validate.js';
 import { runChatTurn } from './_lib/ai/chat-service.js';
@@ -17,7 +18,7 @@ export default async function handler(req, res) {
     if (req.method !== 'POST') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'POST only' } });
     const body = await readBody(req, { limitBytes: 64_000 });
     const publicKey = reqString(body, 'public_key', { max: 200 });
-    enforceRateLimit(req, res, `widget-chat:${publicKey}:${clientIp(req)}`, { limit: 30, windowMs: 60_000 });
+    await enforceRateLimit(req, res, `widget-chat:${publicKey}:${clientIp(req)}`, { limit: 30, windowMs: 60_000 });
 
     const widget = await loadWidgetByKey(publicKey);
     if (!widget) throw notFound('Unknown widget key');

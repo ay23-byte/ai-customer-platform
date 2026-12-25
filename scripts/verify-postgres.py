@@ -63,6 +63,15 @@ def grant_supabase_defaults(cur):
     cur.execute("grant all on all tables in schema public to authenticated, anon")
     cur.execute("grant all on all sequences in schema public to authenticated, anon")
     cur.execute("grant all on all functions in schema public to authenticated, anon")
+    # 0005 deliberately revokes consume_rate_limit from clients; the blanket
+    # grant above (a harness stand-in for Supabase defaults) must not undo it.
+    cur.execute("""
+      do $$ begin
+        if to_regprocedure('public.consume_rate_limit(text,int,int)') is not null then
+          revoke all on function public.consume_rate_limit(text,int,int) from anon, authenticated;
+        end if;
+      end $$;
+    """)
     cur.execute("grant all on all tables in schema public to service_role")
 
 
@@ -300,6 +309,27 @@ def main():
             check("retrieval EXPLAIN ANALYZE produced a plan", "Execution Time" in plan, plan[:200])
             print("---- EXPLAIN (retrieval) ----")
             print("\n".join(plan.splitlines()[:8]))
+            as_superuser(cur)
+
+            # ---------- PERSISTENT RATE LIMITING (0005) ----------
+            as_superuser(cur)
+            outcomes = []
+            for _ in range(4):
+                cur.execute("select allowed, remaining, reset_at > now() from public.consume_rate_limit('harness-key', 60, 3)")
+                outcomes.append(cur.fetchone())
+            check("rate-limit RPC allows up to limit", [o[0] for o in outcomes] == [True, True, True, False])
+            check("rate-limit RPC reports remaining/reset", outcomes[0][1] == 2 and outcomes[0][2] is True)
+            cur.execute("select allowed from public.consume_rate_limit('harness-other', 60, 3)")
+            check("rate-limit keys are independent", cur.fetchone()[0] is True)
+            as_user(cur, C)
+            cur.execute("select count(*) from public.rate_limit_windows")
+            check("clients cannot read rate-limit counters (RLS)", cur.fetchone()[0] == 0)
+            blocked = False
+            try:
+                cur.execute("select public.consume_rate_limit('harness-key', 60, 3)")
+            except Exception:
+                blocked = True
+            check("clients cannot call rate-limit RPC (revoked)", blocked)
             as_superuser(cur)
 
             # ---------- LEGACY UPGRADE (serial -> uuid + migrations) ----------

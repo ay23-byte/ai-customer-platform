@@ -85,7 +85,7 @@ marks invoices paid or changes plans from browser input (`410 Gone`).
 
 ## Known limitations / accepted risks
 
-- In-memory rate limiting is per-instance (serverless) — documented above.
+- Rate limiting is persistent and distributed (Postgres counters, migration 0005) with a per-instance in-memory fallback only when the DB is unreachable.
 - `webhook_endpoints.signing_secret` is stored in Postgres (RLS-restricted
   to integrations managers). Move to Supabase Vault / envelope encryption
   before handling high-value tenants.
