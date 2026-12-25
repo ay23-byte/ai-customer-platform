@@ -105,8 +105,9 @@ function safeJson(s) {
   try { return JSON.parse(s); } catch { throw badRequest('Request body must be valid JSON'); }
 }
 
-// --- Rate limiting (per-instance sliding window; swap for Redis/Upstash in
-// multi-instance production, see docs/SECURITY_MODEL.md) --------------------
+// --- In-memory rate limiting: FALLBACK only (used by ./ratelimit.js when
+// the persistent Postgres limiter is unavailable). Per-instance sliding
+// window; production limits are enforced in the DB (migration 0005). ------
 const buckets = new Map();
 export function rateLimit(key, { limit = 60, windowMs = 60_000 } = {}) {
   const now = Date.now();
@@ -121,13 +122,8 @@ export function rateLimit(key, { limit = 60, windowMs = 60_000 } = {}) {
   }
   return { allowed: hit.count <= limit, remaining: Math.max(0, limit - hit.count), resetAt: hit.start + windowMs };
 }
-export function enforceRateLimit(req, res, key, opts) {
-  const r = rateLimit(key, opts);
-  res.setHeader('X-RateLimit-Remaining', String(r.remaining));
-  res.setHeader('X-RateLimit-Reset', String(Math.ceil(r.resetAt / 1000)));
-  if (!r.allowed) throw new HttpError(429, 'rate_limited', 'Too many requests — slow down and retry shortly');
-  return r;
-}
+// enforceRateLimit lives in ./ratelimit.js (persistent DB-backed limiter
+// with this in-memory limiter as fallback).
 export function queryOf(req) {
   if (req.query && typeof req.query === 'object') return req.query;
   const url = new URL(req.url || '/', 'http://internal');

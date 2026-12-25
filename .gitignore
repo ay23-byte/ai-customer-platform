@@ -32,3 +32,8 @@ dist-ssr
 # Test / coverage artifacts
 coverage
 *.log
+
+# Playwright (FINAL-006)
+playwright-report/
+test-results/
+blob-report/

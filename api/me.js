@@ -1,4 +1,5 @@
-import { handleCors, sendJson, sendError, readBody, enforceRateLimit, badRequest } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, badRequest } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { requireUser, requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { isServiceConfigured } from './_lib/env.js';
@@ -27,7 +28,7 @@ export default async function handler(req, res) {
       const body = await readBody(req);
       if (body.action === 'export') {
         const ctx = await requireWorkspace(req, { permission: 'export:data' });
-        enforceRateLimit(req, res, `export:${ctx.user.id}`, { limit: 5, windowMs: 3600_000 });
+        await enforceRateLimit(req, res, `export:${ctx.user.id}`, { limit: 5, windowMs: 3600_000 });
         const db = serviceDb();
         const out = { exported_at: new Date().toISOString(), workspace_id: ctx.workspaceId, tables: {} };
         for (const t of EXPORT_TABLES) {

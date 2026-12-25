@@ -6,7 +6,8 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules', 'supabase/.branches', 'coverage']),
+  // 'e2e' specs run under Playwright's own runner/workflow, not app lint.
+  globalIgnores(['dist', 'node_modules', 'supabase/.branches', 'coverage', 'e2e', 'playwright-report', 'test-results']),
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [
