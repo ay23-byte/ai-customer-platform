@@ -52,3 +52,24 @@ jobs:
             exit 1
           fi
           echo "No committed secrets detected."
+
+  postgres-verify:
+    name: postgres · migrations + RLS on real PostgreSQL
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pgserver + psycopg
+        run: pip install --quiet pgserver "psycopg[binary]"
+      - name: Build pgvector into the pgserver bundle
+        run: |
+          PG_DIR="$(python3 -c 'import pgserver, pathlib; print(pathlib.Path(pgserver.__file__).parent)')"
+          export PG_CONFIG="$PG_DIR/pginstall/bin/pg_config"
+          echo "pg_config: $PG_CONFIG ($($PG_CONFIG --version))"
+          curl -fsSL https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.0 | tar xz
+          make -C pgvector-0.8.0 PG_CONFIG="$PG_CONFIG"
+          make -C pgvector-0.8.0 install PG_CONFIG="$PG_CONFIG"
+      - name: Execute migrations + RLS/isolation checks (34 checks)
+        run: python3 scripts/verify-postgres.py
