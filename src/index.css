@@ -5,3 +5,13 @@ body{font-family:'Inter',system-ui,sans-serif;background:#F4F5FA;color:#0F172A;}
 .font-display{font-family:'Sora',sans-serif;}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px}
 .no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
+
+/* Shared reference-inspired dashboard styling. */
+.resolve-shell { background: #f3f4f8; }
+.resolve-sidebar { background: #050919; }
+.resolve-header { background: rgba(243,244,248,.96); min-height: 62px; }
+.resolve-main h1 { letter-spacing: -.035em; }
+.resolve-main h3 { letter-spacing: -.015em; }
+.resolve-main button, .resolve-sidebar button { transition: background-color .16s, box-shadow .16s; }
+.resolve-shell :is(button,a,input,select,textarea):focus-visible { outline: 2px solid #a78bfa; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .resolve-shell * { transition: none !important; } }
