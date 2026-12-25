@@ -1,0 +1,7 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap');
+@import "tailwindcss";
+@theme { --font-sans: 'Inter', ui-sans-system, system-ui, sans-serif; }
+body{font-family:'Inter',system-ui,sans-serif;background:#F4F5FA;color:#0F172A;}
+.font-display{font-family:'Sora',sans-serif;}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px}
+.no-scrollbar::-webkit-scrollbar{display:none}.no-scrollbar{scrollbar-width:none}
