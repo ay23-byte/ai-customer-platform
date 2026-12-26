@@ -19,6 +19,7 @@ export default defineConnector({
   capabilities: ['signed-inbound', 'omnichannel-ingest', 'notifications'],
   requiredScopes: ['channels:history (read, via Events API subscription)', 'chat:write (bot token)'],
   configFields: ['signing_secret', 'bot_token', 'webhook_url', 'default_channel'],
+  credentialFields: ['signing_secret', 'bot_token', 'webhook_url'],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
 
   verifyIncoming({ rawBody, headers, credentials }) {

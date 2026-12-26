@@ -28,6 +28,7 @@ export default defineConnector({
   capabilities: ['signed-inbound', 'omnichannel-ingest', 'opt-in-messaging', 'hub-verification'],
   requiredScopes: ['whatsapp_business_messaging', 'whatsapp_business_management'],
   configFields: ['phone_number_id', 'verify_token'],
+  credentialFields: ['access_token', 'app_secret'],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
 
   verifyIncoming({ rawBody, headers, credentials }) {

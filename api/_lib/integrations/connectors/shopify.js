@@ -47,6 +47,7 @@ export default defineConnector({
   capabilities: ['product-sync', 'knowledge-import', 'connection-test'],
   requiredScopes: ['read_products'],
   configFields: ['store_domain', 'api_version'],
+  credentialFields: ['access_token'],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
 
   async testConnection({ connection, credentials, fetchImpl = fetch }) {

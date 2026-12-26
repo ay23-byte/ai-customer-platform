@@ -25,6 +25,7 @@ export default defineConnector({
   capabilities: ['post-sync', 'knowledge-import', 'widget-plugin', 'connection-test'],
   requiredScopes: ['Application Password (read)'],
   configFields: ['site_url'],
+  credentialFields: ['username', 'app_password'],
   docs: 'docs/WIDGET_INSTALLATION_GUIDE.md',
 
   async testConnection({ connection, credentials, fetchImpl = fetch }) {

@@ -9,6 +9,7 @@ import { API_SCOPES, normalizeScopes } from './_lib/integrations/scopes.js';
 import { EVENT_TYPES } from './_lib/integrations/events.js';
 import { resolveEndpointSecret, buildSignatureHeader, attemptDelivery, manualRetryDelivery } from './_lib/integrations/delivery.js';
 import { queueEmail, processEmailQueue, resolveTransport } from './_lib/integrations/email.js';
+import { runConnectorSync } from './_lib/integrations/sync.js';
 import { publishEvent } from './_lib/integrations/rest.js';
 import { getConnector, catalogEntry, listConnectors } from './_lib/integrations/registry.js';
 import './_lib/integrations/connectors/index.js';
@@ -139,6 +140,11 @@ export default async function handler(req, res) {
           .select('id, connector, status, config, last_test_at, last_test_ok, last_error, last_event_at, sync_cursor, created_at, updated_at')
           .eq('workspace_id', ws),
       ]);
+      const [{ data: syncRuns }, { data: emailDeliveries }] = await Promise.all([
+        db.from('sync_runs').select('*').eq('workspace_id', ws).order('started_at', { ascending: false }).limit(10),
+        db.from('email_deliveries').select('id, template, recipient, subject, status, attempts, error, transport, created_at, sent_at')
+          .eq('workspace_id', ws).order('created_at', { ascending: false }).limit(10),
+      ]);
       const catalog = await buildCatalog(db, ws);
       return sendJson(res, 200, {
         catalog,
@@ -149,6 +155,8 @@ export default async function handler(req, res) {
           secret_legacy_plaintext: !h.signing_secret_encrypted,
         })),
         connections: conns || [],
+        sync_runs: syncRuns || [],
+        email_deliveries: emailDeliveries || [],
         encryption_configured: isEncryptionConfigured(),
         available_scopes: API_SCOPES,
         available_events: EVENT_TYPES,
@@ -381,6 +389,22 @@ export default async function handler(req, res) {
         });
         await logAudit(req, { workspaceId: ws, actorId: ctx.user.id, action: result.ok ? 'connection.notified' : 'connection.notify_failed', targetType: 'integration_connection', targetId: conn.id, metadata: { connector: connectorType } });
         return sendJson(res, 200, { ok: result.ok === true, detail: result.detail || null, status: result.status || null, transport: result.transport || null });
+      }
+
+      if (body.action === 'sync_now') {
+        const connectorType = reqString(body, 'connector', { max: 60 });
+        const result = await runConnectorSync(db, { workspaceId: ws, connectorType });
+        await logAudit(req, { workspaceId: ws, actorId: ctx.user.id, action: result.ok ? 'connection.synced' : 'connection.sync_failed', targetType: 'integration_connection', targetId: result.runId || null, metadata: { connector: connectorType, reason: result.reason || null, counts: result.counts || null } });
+        return sendJson(res, 200, result);
+      }
+
+      if (body.action === 'list_email_deliveries') {
+        let query = db.from('email_deliveries').select('*').eq('workspace_id', ws)
+          .order('created_at', { ascending: false }).limit(Math.min(50, Math.max(1, parseInt(body.limit || '20', 10) || 20)));
+        if (body.status) query = query.eq('status', body.status);
+        const { data, error } = await query;
+        if (error) throw error;
+        return sendJson(res, 200, { deliveries: data || [] });
       }
 
       if (body.action === 'test_email') {

@@ -34,6 +34,7 @@ export default defineConnector({
   capabilities: ['product-sync', 'knowledge-import', 'connection-test'],
   requiredScopes: ['read (WooCommerce REST API keys)'],
   configFields: ['store_url'],
+  credentialFields: ['consumer_key', 'consumer_secret'],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
 
   async testConnection({ connection, credentials, fetchImpl = fetch }) {

@@ -16,6 +16,7 @@ export default defineConnector({
   capabilities: ['signed-inbound', 'omnichannel-ingest', 'dedupe'],
   requiredScopes: [],
   configFields: ['secret'],
+  credentialFields: ['secret'],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
   verifyIncoming({ rawBody, headers, credentials }) {
     const secret = credentials?.secret;

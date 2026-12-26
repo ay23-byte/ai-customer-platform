@@ -15,6 +15,7 @@ export default defineConnector({
   capabilities: ['templates', 'delivery-queue', 'retries', 'mock-transport'],
   requiredScopes: [],
   configFields: ['from_name', 'transport'],
+  credentialFields: [],
   docs: 'docs/INTEGRATIONS_ARCHITECTURE.md',
   async testConnection({ credentials }) {
     let transport;
