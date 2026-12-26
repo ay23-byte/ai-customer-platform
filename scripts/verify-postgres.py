@@ -233,6 +233,27 @@ def apply_migrations(cur, simulate_supabase_defaults=False):
             after = _priv_snapshot(cur)
             for kind, obj, grantee, priv in before - after:
                 _sim_excluded.add((kind, obj, grantee, priv))
+            # Objects CREATED by this file were not in the pre-file snapshot,
+            # so revokes the file itself applied to them are invisible to the
+            # diff above. On a real project, creation-time defaults granted
+            # ALL privileges on them and the file's revokes then narrowed
+            # that; absent privileges post-file are exactly the file's
+            # revokes. Record the complement so the NEXT file's blanket
+            # grant (which re-grants everything existing) re-revokes them
+            # and each file's end-state is preserved. (Phase 08: exposed
+            # when 0011 followed 0010 — its new tables never got re-revoked.)
+            before_objs = {(k, o) for (k, o, _g, _p) in before}
+            after_objs = {(k, o) for (k, o, _g, _p) in after}
+            _ALL_TABLE_PRIVS = ("SELECT", "INSERT", "UPDATE", "DELETE",
+                                "TRUNCATE", "REFERENCES", "TRIGGER")
+            for kind, obj in after_objs - before_objs:
+                if kind not in ("table", "routine"):
+                    continue  # columns handled by the column-grant restore path
+                privs = _ALL_TABLE_PRIVS if kind == "table" else ("EXECUTE",)
+                for grantee in ("anon", "authenticated", "PUBLIC"):
+                    for priv in privs:
+                        if (kind, obj, grantee, priv) not in after:
+                            _sim_excluded.add((kind, obj, grantee, priv))
     return [m.name for m in migs]
 
 
