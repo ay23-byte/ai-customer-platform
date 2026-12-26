@@ -57,14 +57,20 @@ Repo-wide scan (src/, api/, scripts/, marketing/):
 
 ## 5. Final verification (08.22) — executed on the 1.0.0 tree
 
-(Evidence appended at packaging time; see `docs/marketplace/PACKAGE_MANIFEST.md`
-for the exact commit + checksum record.)
+Executed on the final 1.0.0 tree (`1a30e41` + this evidence commit):
 
-- `npm ci --ignore-scripts`, typecheck, lint (0 errors), `npm test`,
-  `npm run build`, `npm audit --audit-level=high`,
-  `python3 scripts/verify-postgres.py`,
-  `python3 scripts/demo-rehearsal.py`,
-  acceptance battery, clean-room install — results in the PR + manifest.
+- `npm ci --ignore-scripts` ✅ · typecheck ✅ · lint 0 errors ✅
+- `npm test` **388/388** ✅ · `npm run build` ✅ ·
+  `npm audit --audit-level=high` **0 vulnerabilities** ✅
+- `python3 scripts/verify-postgres.py` **107/107** ✅ (migrations 0001–0011)
+- `python3 scripts/demo-rehearsal.py` **10/10** ✅
+- Acceptance battery (`phase08-final`): **PASS** 7/7 steps
+  (`docs/evidence-phase07/acceptance-phase08-final.json`)
+- Clean-room install from `git archive` (docs-only flow): **exit 0**,
+  388/388 in the extracted tree, env report honest on placeholders
+- Browser tests / Docker verification: **BLOCKED** (sandbox limits —
+  unchanged from Phase 07; procedures documented)
+- Final archive + checksums: `docs/marketplace/PACKAGE_MANIFEST.md`
 
 ## 6. Still BLOCKED (externally; never claimed complete)
 
