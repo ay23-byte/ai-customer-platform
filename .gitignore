@@ -40,3 +40,4 @@ blob-report/
 
 # Release archives (SALE-006)
 dist-release/
+*.bak
