@@ -2,6 +2,9 @@ import { handleCors, sendJson, sendError, readBody, pagination, queryOf } from '
 import { requireWorkspace } from './_lib/auth.js';
 import { optEnum, optInt, optString, optUuid, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
+import { serviceDb } from './_lib/db.js';
+import { publishEvent } from './_lib/integrations/rest.js';
+import { conversationSnapshot } from './_lib/integrations/events.js';
 
 const STATUSES = ['open', 'ai_resolved', 'escalated', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -42,6 +45,7 @@ export default async function handler(req, res) {
         assigned_to: optUuid(body, 'assigned_to'),
       }).select().single();
       if (error) throw error;
+      await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'conversation.created', resourceType: 'conversation', resourceId: data.id, payload: conversationSnapshot(data), idempotencyKey: `conversation.created:${data.id}` });
       return sendJson(res, 201, data);
     }
 
@@ -66,10 +70,17 @@ export default async function handler(req, res) {
         payload.assigned_to = assignedTo;
       }
       if (Object.keys(payload).length <= 1) return sendJson(res, 400, { error: { code: 'bad_request', message: 'Nothing to update' } });
+      const { data: beforeRow } = await ctx.db.from('conversations').select('status').eq('id', id).eq('workspace_id', ctx.workspaceId).maybeSingle();
       const { data, error } = await ctx.db.from('conversations').update(payload)
         .eq('id', id).eq('workspace_id', ctx.workspaceId).select().single();
       if (error) throw error;
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'conversation.updated', targetType: 'conversation', targetId: id, metadata: { status: payload.status, priority: payload.priority } });
+      {
+        const beforeStatus = beforeRow?.status;
+        const type = payload.status === 'resolved' && beforeStatus !== 'resolved' ? 'conversation.resolved'
+          : payload.status === 'escalated' && beforeStatus !== 'escalated' ? 'conversation.escalated' : 'conversation.updated';
+        await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type, resourceType: 'conversation', resourceId: id, payload: conversationSnapshot(data), idempotencyKey: `${type}:${id}:${payload.updated_at}` });
+      }
       return sendJson(res, 200, data);
     }
 

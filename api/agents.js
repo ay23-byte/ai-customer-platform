@@ -4,6 +4,9 @@ import { AI_PROVIDERS } from './_lib/env.js';
 import { reqString, optString, optEnum, optInt } from './_lib/validate.js';
 import { entitlementViolations } from './_lib/billing.js';
 import { logAudit } from './_lib/audit.js';
+import { serviceDb } from './_lib/db.js';
+import { publishEvent } from './_lib/integrations/rest.js';
+import { agentSnapshot } from './_lib/integrations/events.js';
 
 const STATUSES = ['online', 'away', 'offline'];
 
@@ -53,6 +56,7 @@ export default async function handler(req, res) {
       const { data, error } = await ctx.db.from('agents').insert(payload).select().single();
       if (error) throw error;
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'agent.created', targetType: 'agent', targetId: data.id });
+      await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'agent.created', resourceType: 'agent', resourceId: data.id, payload: agentSnapshot(data), idempotencyKey: `agent.created:${data.id}` });
       return sendJson(res, 201, data);
     }
     if (req.method === 'PUT') {
@@ -66,6 +70,7 @@ export default async function handler(req, res) {
         .eq('id', id).eq('workspace_id', ctx.workspaceId).select().single();
       if (error) throw error;
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'agent.updated', targetType: 'agent', targetId: id });
+      await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'agent.updated', resourceType: 'agent', resourceId: data.id, payload: agentSnapshot(data), idempotencyKey: `agent.updated:${data.id}:${payload.updated_at}` });
       return sendJson(res, 200, data);
     }
     if (req.method === 'DELETE') {

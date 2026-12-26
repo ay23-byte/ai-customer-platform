@@ -51,6 +51,10 @@ export default async function handler(req, res) {
       theme: widget.theme || 'auto',
       suggested_questions: widget.suggested_questions || [],
       show_sources: widget.show_sources !== false,
+      // Phase 05 (WG-01): the embed honors these; omitting them made the
+      // dashboard kill-switch and launcher position dead settings.
+      enabled: widget.enabled !== false,
+      launcher_position: widget.launcher_position === 'left' ? 'left' : 'right',
     });
   } catch (e) { sendError(res, e); }
 }

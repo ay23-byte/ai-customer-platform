@@ -2,6 +2,9 @@ import { handleCors, sendJson, sendError, readBody, pagination, queryOf, notFoun
 import { requireWorkspace } from './_lib/auth.js';
 import { reqString, optEnum, optString, optUuid, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
+import { serviceDb } from './_lib/db.js';
+import { publishEvent } from './_lib/integrations/rest.js';
+import { ticketSnapshot } from './_lib/integrations/events.js';
 
 const STATUSES = ['open', 'pending', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
@@ -40,6 +43,7 @@ export default async function handler(req, res) {
       }).select().single();
       if (error) throw error;
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'ticket.created', targetType: 'ticket', targetId: data.id });
+      await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'ticket.created', resourceType: 'ticket', resourceId: data.id, payload: ticketSnapshot(data), idempotencyKey: `ticket.created:${data.id}` });
       return sendJson(res, 201, data);
     }
     if (req.method === 'PUT') {
@@ -76,6 +80,14 @@ export default async function handler(req, res) {
           .eq('id', ticket.conversation_id).eq('workspace_id', ctx.workspaceId);
       }
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'ticket.updated', targetType: 'ticket', targetId: id, metadata: { status: payload.status, note_added: body.internal_note !== undefined } });
+      {
+        const snap = ticketSnapshot(data);
+        if (payload.assigned_to !== undefined && payload.assigned_to !== ticket.assigned_to) {
+          await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'ticket.assigned', resourceType: 'ticket', resourceId: id, payload: snap, idempotencyKey: `ticket.assigned:${id}:${payload.updated_at}` });
+        }
+        const resolvedNow = (payload.status === 'resolved' || payload.status === 'closed') && ticket.status !== payload.status;
+        await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: resolvedNow ? 'ticket.resolved' : 'ticket.updated', resourceType: 'ticket', resourceId: id, payload: snap, idempotencyKey: `${resolvedNow ? 'ticket.resolved' : 'ticket.updated'}:${id}:${payload.updated_at}` });
+      }
       return sendJson(res, 200, data);
     }
     if (req.method === 'DELETE') {

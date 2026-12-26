@@ -136,6 +136,8 @@ create table if not exists public.email_deliveries (
   template text not null,
   recipient text not null,                                 -- needed for delivery; never logged in bodies
   subject text not null default '',
+  body_text text,                                          -- rendered at queue time (bounded templates)
+  body_html text,
   dedupe_key text not null,
   status text not null default 'queued'
     check (status in ('queued','sent','failed','dead')),
