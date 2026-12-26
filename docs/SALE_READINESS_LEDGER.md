@@ -86,9 +86,9 @@ Each maps to exactly one BLOCKED item above; all other work continues.
   email verification, Windows execution until first windows-latest CI run,
   Docker image build, Playwright/screenshots (no browser/Docker in sandbox).
   Phase 01 is *substantially* complete; Windows CI evidence attached
-  (run `51902741586`: windows-latest + ubuntu + postgres jobs all green,
-  incl. no-`.env` dev-boot smoke). Formal completion still needs the
-  hosted-0006 apply evidence on PR #4.
+  (runs `51902741586` + `51903200460`: windows-latest + ubuntu + postgres
+  all green, incl. no-`.env` dev-boot smoke on both OSes). Formal
+  completion still needs the hosted-0006 apply evidence on PR #4.
 - 2026-12-25 — UI/UX pass: real global search (+sanitizeSearch hardening),
   notifications + account menus, demo workspace, agents deep-link + create
   form, emerald analytics bars, visual E2E spec. 92/92 tests, lint 0 errors.

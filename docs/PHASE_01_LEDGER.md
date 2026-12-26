@@ -162,7 +162,7 @@ grant model), `docs/DEPLOYMENT_GUIDE.md` (0001..0006), `docs/TROUBLESHOOTING.md`
 
 | Item | Why blocked here | Evidence required to unblock |
 |---|---|---|
-| Windows *interactive* dev boot | Sandbox is Linux-only; CI proves the pipeline but not a desktop session | **PARTIAL → mostly proven 2026-12-26:** CI run `51902741586` — windows-latest passed install/lint/typecheck/test/build/SQL/secret/audit, and the dev-smoke step (added same day) boots `npm run dev` with no `.env` on windows-latest and asserts `/api/health` + SPA. Remaining: a human clicking through the UI on a Windows desktop. |
+| Windows *interactive* dev boot | Sandbox is Linux-only; CI proves the pipeline but not a desktop session | **PARTIAL → mostly proven 2026-12-26:** CI runs `51902741586` (windows-latest full pipeline green) and `51903200460` (all three jobs green incl. the dev-smoke step booting `npm run dev` with no `.env` on windows-latest + ubuntu and asserting `/api/health` + SPA). Remaining: a human clicking through the UI on a Windows desktop. |
 | Hosted Supabase apply of 0006 + `supabase/tests/rls_isolation.sql` | No hosted project credentials | `supabase db push` output + isolation script run against the hosted project |
 | Docker image build | No Docker CLI in sandbox | `docker build` + container smoke on a Docker host (Dockerfile/compose unchanged this phase) |
 | Browser/visual (Playwright `e2e/visual.e2e.ts`, screenshots) | No browser binary in sandbox | `npx playwright test` on a browser-equipped host |
@@ -180,7 +180,7 @@ grant model), `docs/DEPLOYMENT_GUIDE.md` (0001..0006), `docs/TROUBLESHOOTING.md`
 
 ## 7. Phase 01 completion status
 
-**Substantially complete; Windows CI evidence attached (run `51902741586`, incl. dev-boot smoke on windows-latest). Formal completion still needs the hosted-Supabase 0006 apply (§5) — a buyer/staging step, not a code gap.**
+**Substantially complete; Windows CI evidence attached (runs `51902741586` + `51903200460`, incl. dev-boot smoke on windows-latest). Formal completion still needs the hosted-Supabase 0006 apply (§5) — a buyer/staging step, not a code gap.**
 All code-level tasks (01.1–01.10) are implemented with passing local
 gates (119/119 unit, 49/49 PostgreSQL). Declaring unconditional
 completion before the Windows CI job and hosted-migration evidence
