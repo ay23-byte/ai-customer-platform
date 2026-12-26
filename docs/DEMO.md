@@ -29,7 +29,7 @@ incl. RLS isolation and reset) against disposable PostgreSQL.
 ### Setup (5 minutes, disposable DB only — never production data)
 
 1. Provision a throwaway Supabase project (or local `supabase start`) and
-   apply migrations 0001–0011 (`docs/BUYER_INSTALLATION_GUIDE.md` §2).
+   apply migrations 0001–0012 (`docs/BUYER_INSTALLATION_GUIDE.md` §2).
 2. Create the demo user: Authentication → Users → Add user —
    email `demo.owner@resolveai.demo`, a password you choose (store it in
    your password manager; never commit it), auto-confirm on. Then set its

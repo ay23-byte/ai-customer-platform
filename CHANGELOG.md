@@ -274,4 +274,7 @@ credential-gated — see the sale ledger for exact blockers.
 ## 1.0.1 — unreleased (post-1.0.0 hotfix)
 
 - **Migration 0012** (`0012_hosted_permissions_reconciliation.sql`): permission reproducibility for hosted installs — idempotently re-asserts the intended least-privilege grant matrix with current signatures only (six-parameter `match_knowledge_chunks`), preserves RLS and 0007 column restrictions, and never grants anon/PUBLIC. Fixes installs that previously needed manual dashboard GRANT repairs when automatic table grants were disabled. Verified by `scripts/verify-postgres.py` (116/116; defaults-off fresh install + damaged-upgrade repair).
+- Operators: `scripts/apply-hosted-0012.sh` (guarded, dry-run first) +
+  `supabase/tests/verify_0012_permissions.sql` (read-only) cover the
+  hosted-upgrade path for existing installs; see DEPLOYMENT_GUIDE.
 - Vitest discovery pinned to `tests/` (buyer-package staging trees no longer duplicate the suite in-tree).
