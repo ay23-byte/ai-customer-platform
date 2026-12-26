@@ -1,9 +1,9 @@
 import { handleCors, sendJson, sendError, readBody, pagination, queryOf, notFound } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
-import { reqString, optEnum, optString, optUuid, reqUuid } from './_lib/validate.js';
+import { reqString, optEnum, optString, optUuid, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
-const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
+const STATUSES = ['open', 'pending', 'in_progress', 'resolved', 'closed'];
 const PRIORITIES = ['low', 'normal', 'high', 'urgent'];
 
 export default async function handler(req, res) {
@@ -16,7 +16,11 @@ export default async function handler(req, res) {
       let query = ctx.db.from('tickets').select('*', { count: 'exact' })
         .eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).range(range[0], range[1]);
       if (q.status) query = query.eq('status', q.status);
+      if (q.priority) query = query.eq('priority', q.priority);
       if (q.assigned_to) query = query.eq('assigned_to', q.assigned_to);
+      const term = sanitizeSearch(q.q, 80);
+      if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
+      if (q.sort === 'oldest') query = query.order('created_at', { ascending: true });
       const { data, error, count } = await query;
       if (error) throw error;
       return sendJson(res, 200, { items: data || [], total: count || 0 });

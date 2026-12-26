@@ -13,10 +13,13 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const ctx = await requireWorkspace(req, { permission: 'conversations:read' });
       const { range } = pagination(q);
+      const SORTS = { recent: ['updated_at', false], newest: ['created_at', false], oldest: ['created_at', true] };
+      const [sortCol, sortAsc] = SORTS[q.sort] || SORTS.recent;
       let query = ctx.db.from('conversations').select('*, assignee:profiles!conversations_assigned_to_fkey(display_name, email)', { count: 'exact' })
-        .eq('workspace_id', ctx.workspaceId).order('updated_at', { ascending: false }).range(range[0], range[1]);
+        .eq('workspace_id', ctx.workspaceId).order(sortCol, { ascending: sortAsc }).order('id', { ascending: sortAsc }).range(range[0], range[1]);
       if (q.status) query = query.eq('status', q.status);
       if (q.priority) query = query.eq('priority', q.priority);
+      if (q.channel) query = query.eq('channel', q.channel);
       if (q.assigned_to) query = query.eq('assigned_to', q.assigned_to);
       const searchTerm = sanitizeSearch(q.q, 80);
       if (searchTerm) query = query.or(`subject.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%`);

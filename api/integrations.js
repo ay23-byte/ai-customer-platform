@@ -14,15 +14,15 @@ import { logAudit } from './_lib/audit.js';
  * API keys and signed outbound webhooks are functional.
  */
 export const CATALOG = [
-  { type: 'widget', name: 'Website widget', status: 'ready', note: 'Embeddable JS widget with scoped public key' },
-  { type: 'rest_api', name: 'REST API', status: 'ready', note: 'Workspace API keys (SHA-256 hashed at rest)' },
-  { type: 'webhooks', name: 'Outbound webhooks', status: 'ready', note: 'HMAC-SHA256 signed POST deliveries' },
+  { type: 'widget', name: 'Website widget', status: 'verified', note: 'Embeddable JS widget with scoped public key — implemented and exercised in tests' },
+  { type: 'rest_api', name: 'REST API', status: 'verified', note: 'Workspace API keys (SHA-256 hashed at rest) — implemented and exercised in tests' },
+  { type: 'webhooks', name: 'Outbound webhooks', status: 'verified', note: 'HMAC-SHA256 signed POST deliveries with test ping — implemented and exercised in tests' },
   { type: 'email', name: 'Email', status: 'not_configured', note: 'Requires SMTP/transactional provider credentials' },
-  { type: 'shopify', name: 'Shopify', status: 'not_configured', note: 'Requires Shopify partner app credentials' },
-  { type: 'wordpress', name: 'WordPress', status: 'not_configured', note: 'Use the widget snippet (ready today); plugin adapter pending' },
-  { type: 'woocommerce', name: 'WooCommerce', status: 'not_configured', note: 'Requires WooCommerce REST credentials per store' },
-  { type: 'slack', name: 'Slack', status: 'not_configured', note: 'Requires Slack app credentials; outbound webhook URL can be used via Webhooks' },
-  { type: 'whatsapp', name: 'WhatsApp Business', status: 'not_configured', note: 'Requires Meta WhatsApp Business credentials and opt-in compliance' },
+  { type: 'shopify', name: 'Shopify', status: 'not_implemented', note: 'No Shopify adapter ships in this release (planned Phase 05). Requires a Shopify partner app.' },
+  { type: 'wordpress', name: 'WordPress', status: 'not_implemented', note: 'No WordPress plugin ships in this release (planned Phase 05). The widget snippet works on any WordPress site today.' },
+  { type: 'woocommerce', name: 'WooCommerce', status: 'not_implemented', note: 'No WooCommerce adapter ships in this release (planned Phase 05)' },
+  { type: 'slack', name: 'Slack', status: 'not_implemented', note: 'No Slack app ships in this release (planned Phase 05). A Slack incoming-webhook URL can receive events via Outbound webhooks today.' },
+  { type: 'whatsapp', name: 'WhatsApp Business', status: 'not_implemented', note: 'No WhatsApp adapter ships in this release (planned Phase 05). Requires Meta credentials + opt-in compliance' },
 ];
 
 export async function deliverWebhook(endpoint, payload) {
