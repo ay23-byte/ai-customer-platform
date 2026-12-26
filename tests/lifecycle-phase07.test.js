@@ -253,7 +253,6 @@ describe('customer-support lifecycle (07.6, mock inference)', () => {
     expect(esc.status === 'escalated' || /specialist|human/i.test(String(esc.answer || esc.message || ''))).toBe(true);
     const tickets = db.rows('tickets').filter((t) => t.workspace_id === WS);
     expect(tickets.length).toBeGreaterThanOrEqual(1);
-    const ticketId = tickets[0].id.includes('-') && tickets[0].id.length >= 32 ? tickets[0].id : CONV;
     const ticketUuid = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
     if (tickets[0].id !== ticketUuid) tickets[0].id = ticketUuid;
 
