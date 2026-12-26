@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isBillingConfigured, stripePriceIds } from './env.js';
-import { HttpError, notConfigured } from './http.js';
+import { HttpError } from './http.js';
 
 // Provisional plan catalogue (P3-005). Prices/limits are CONFIGURATION, not
 // literals scattered in handlers; validate against real unit economics
@@ -58,7 +58,7 @@ export function verifyStripeSignature(rawBody, signatureHeader, secret, { tolera
 }
 
 async function stripeForm(path, params, fetchImpl = fetch) {
-  if (!isBillingConfigured()) throw notConfigured('billing (STRIPE_SECRET_KEY)');
+  if (!isBillingConfigured()) throw new HttpError(503, 'billing_not_configured', 'Payments are not enabled yet. Please try again later or contact support.');
   const body = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (Array.isArray(v)) v.forEach((item, i) => body.set(`${k}[${i}]`, String(item)));
@@ -76,7 +76,7 @@ async function stripeForm(path, params, fetchImpl = fetch) {
 
 export async function createCheckoutSession({ workspaceId, planKey, successUrl, cancelUrl, customerEmail, fetchImpl }) {
   const priceId = stripePriceIds()[planKey];
-  if (!priceId) throw new HttpError(503, 'billing_not_configured', `No Stripe price configured for plan '${planKey}' (set STRIPE_PRICE_${planKey.toUpperCase()})`);
+  if (!priceId) throw new HttpError(503, 'billing_not_configured', `Online checkout for the ${PLANS[planKey]?.name || planKey} plan is not available yet. Please choose another plan or contact support.`);
   return stripeForm('checkout/sessions', {
     mode: 'subscription', 'line_items[0][price]': priceId, 'line_items[0][quantity]': 1,
     success_url: successUrl, cancel_url: cancelUrl,
@@ -87,6 +87,6 @@ export async function createCheckoutSession({ workspaceId, planKey, successUrl, 
   }, fetchImpl);
 }
 export async function createPortalSession({ customerId, returnUrl, fetchImpl }) {
-  if (!customerId) throw new HttpError(400, 'billing_no_customer', 'No billing customer exists yet — subscribe to a paid plan first');
+  if (!customerId) throw new HttpError(400, 'billing_no_customer', 'The billing portal becomes available once a paid subscription has started.');
   return stripeForm('billing_portal/sessions', { customer: customerId, return_url: returnUrl }, fetchImpl);
 }

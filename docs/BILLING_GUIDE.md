@@ -17,6 +17,11 @@ Razorpay/Paddle/Lemon Squeezy remain viable alternates; the internal seam is
 - `PUT/DELETE /api/billing` return `410` — there is no "mark paid" path.
 - Unconfigured billing (no `STRIPE_SECRET_KEY` / no price id) returns an
   explicit `503 billing_not_configured` instead of simulating payment.
+- When billing is unconfigured, **Billing & usage** shows a clear
+  "Payments not enabled" status and disables checkout / billing-portal
+  actions, while plan pricing, usage tracking and limits stay visible.
+  Workspace-facing messages avoid environment-variable names; operator
+  configuration details remain in this guide and server env only.
 
 ## Setup (sandbox first)
 
