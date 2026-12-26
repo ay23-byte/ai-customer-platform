@@ -43,3 +43,4 @@ dist-release/
 *.bak
 __pycache__/
 dist-buyer/
+dist-demo/

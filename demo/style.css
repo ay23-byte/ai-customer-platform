@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@source "../src/components/DemoWorkspace.tsx";
+@theme {
+  --font-display: ui-sans-serif, system-ui, sans-serif;
+}
+body { background: #f4f5fa; color: #0f172a; font-family: ui-sans-serif, system-ui, sans-serif; }
