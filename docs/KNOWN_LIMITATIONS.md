@@ -116,3 +116,29 @@ for verification status). Items are ordered by buyer impact, not severity.
   set a nightly prune for `rate_limit_windows` (see migration 0005 notes).
 - Confirm final plan pricing against real provider costs
   (`docs/COST_ANALYSIS.md`) before enabling paid tiers.
+- (Phase 06, SEC-18) Browser sessions persist in `localStorage` (Supabase
+  default). Any future XSS would expose the session token; mitigated today
+  by CSP + zero HTML-injection sinks. Cookie-based auth is future
+  architecture (see `docs/THREAT_MODEL.md` residual risks).
+- (Phase 06, SEC-21) Connector-credential encryption uses a single
+  `INTEGRATION_ENCRYPTION_KEY` with no dual-key decrypt fallback. Rotation
+  follows the runbook in `docs/SECRET_MANAGEMENT.md`; losing the key means
+  re-entering connector credentials.
+- (Phase 06) URL ingestion still has a theoretical DNS-rebinding TOCTOU
+  window between resolution check and fetch; per-hop revalidation limits
+  it, IP-pinned fetching is not implemented.
+- (Phase 06, SEC-26) Docker base images are tag-pinned (`node:22-alpine`,
+  `pgvector/pgvector:pg16`) — digest-pin before commercial image
+  distribution. The Vite dev/preview server accepts any Host header
+  (preview environments); dev-only, production server unaffected.
+- (Phase 06, SEC-24) Audit logging is best-effort: with the service key
+  unset it skips silently. Monitor it in production (see
+  `docs/INCIDENT_RESPONSE.md`).
+- (Phase 06) Retention purges (audit logs, email bodies, delivered
+  webhook ledgers, dedupe ledgers) are operator runbooks, not shipped
+  jobs — see `docs/DATA_RETENTION_POLICY.md`. Schedule them before
+  selling to regulated tenants.
+- (Phase 06, SEC-27) Hosted/live verification remains BLOCKED: applying
+  migrations 0006–0010 on hosted Supabase, hosted restore drill, real
+  SMTP/Stripe/AI-provider/connector credentials and approvals, Docker
+  build verification, and Playwright/browser execution.

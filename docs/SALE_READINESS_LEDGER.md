@@ -166,3 +166,20 @@ Each maps to exactly one BLOCKED item above; all other work continues.
   `docs/AI_PERFORMANCE_REPORT.md`. BLOCKED (unchanged): live provider/eval
   verification, hosted Supabase 0006–0009 apply + real Auth/SMTP/Stripe,
   Playwright/browser execution, Docker.
+
+## Phase 06 — Enterprise Security, Privacy and Production Hardening
+
+Defensive audit of the entire Phases 01–05 surface complete: **0 Critical /
+0 High** findings; 4 Medium + 2 Low-Medium + 9 Low fixed with regression
+tests (`tests/security-phase06.test.js`, 27 tests; suite **340/340**),
+verify-postgres **107/107**, `npm audit` 0 vulnerabilities, SBOM generated
+(394 components, `npm run sbom`). New docs: `THREAT_MODEL.md`,
+`API_SECURITY_MATRIX.md`, `TENANT_ISOLATION_REPORT.md`,
+`SECRET_MANAGEMENT.md`, `DATA_PRIVACY_ARCHITECTURE.md`,
+`DATA_RETENTION_POLICY.md`, `DEPENDENCY_SECURITY_REPORT.md`,
+`PHASE_06_LEDGER.md`. CI actions SHA-pinned; live static-server traversal
+probes pass. BLOCKED (unchanged): hosted Supabase 0006–0010 + restore
+drill, live SMTP/Stripe/AI/connector verification, Docker, Playwright.
+Recommendation: Phase 07 (hosted staging verification + go-live) should
+start only once the operator supplies a staging Supabase project and
+provider credentials.

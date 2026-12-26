@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased — Phase 06: Enterprise Security, Privacy & Production Hardening (2026-12-25)
+
+Defensive audit + remediation across the whole platform (see
+`docs/PHASE_06_LEDGER.md`): 0 Critical/High findings; fixed Mediums —
+X-Forwarded-For trust (rate-limit/audit spoofing), raw DB/RPC error leakage
+to clients, Host-header poisoning of Stripe return URLs, unlimited
+knowledge-write/reindex abuse paths — plus SSRF IPv6-literal bypass,
+robots.txt timeout/redirect hardening, extraction caps, separator-aware
+static-path traversal fix, Stripe-webhook IP rate limit, CORS
+Idempotency-Key allowance, malformed-APP_URL availability guard, unified
+https URL validation for avatar/logo, CI actions SHA-pinned, installer
+migration range corrected, `.env.example` completed for Phase-05
+variables. New: threat model, API security matrix, tenant isolation
+report, secret management, privacy/retention/dependency reports, SBOM
+(`docs/SOFTWARE_BILL_OF_MATERIALS.json` via `npm run sbom`), and
+`tests/security-phase06.test.js` (27 tests; suite 340/340).
+Hosted/live verification items remain BLOCKED (no sandbox credentials).
+
 ## Unreleased — Phase 05: Secure REST API, Webhooks & Omnichannel Integrations (2026-12-26)
 
 Scoped public REST API at `/api/v1` (SHA-256-hashed, revocable, expirable

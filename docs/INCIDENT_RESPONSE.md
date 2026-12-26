@@ -76,3 +76,19 @@
 | Date | Summary | Resolution | Follow-up |
 |---|---|---|---|
 | 2026-12-25 | Pre-launch hardening branch: broken `audit.js` import in dev adapter caught by new import-graph test | Fixed import; added `tests/api-imports.test.js` | — |
+
+## Phase 06 additions
+
+- **Secret-compromise rotation order:** service-role key → integration
+  encryption key (runbook in `docs/SECRET_MANAGEMENT.md`) → AI/Stripe/SMTP
+  provider keys → revoke all workspace API keys → rotate webhook secrets →
+  force session sign-out for affected users. Preserve `audit_logs` before
+  rotating anything that could truncate evidence.
+- **Audit-gap alerting (SEC-24):** audit logging is best-effort and skips
+  silently when `SUPABASE_SERVICE_ROLE_KEY` is unset — alert on repeated
+  `logAudit` failures or missing production config.
+- **IP-keyed controls (SEC-01):** during an incident, confirm the
+  `TRUST_PROXY_HEADERS`/Vercel posture before trusting IP-based rate-limit
+  or audit-IP evidence.
+
+| 2026-12-25 | Phase 06 security audit: 4 Medium findings fixed (proxy-IP trust, error leakage, Host-header billing URLs, knowledge abuse limits) + SSRF/traversal hardening | Remediated with regression tests (`tests/security-phase06.test.js`); register in `docs/PHASE_06_LEDGER.md` | Hosted verification items remain BLOCKED (SEC-27) |
