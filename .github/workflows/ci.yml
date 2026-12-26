@@ -35,6 +35,24 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Dev server smoke (boots without .env; health + SPA respond)
+        shell: bash
+        run: |
+          # TASK 01.3 regression guard: fresh-clone start must not require .env.
+          npm run dev -- --port 5197 --host 127.0.0.1 > dev-smoke.log 2>&1 &
+          DEV_PID=$!
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5197/api/health > health.json 2>/dev/null; then ok=1; break; fi
+            sleep 2
+          done
+          cat health.json 2>/dev/null || true
+          if [ -z "$ok" ] || ! grep -q '"database_configured":false' health.json; then
+            echo "::error::dev server did not come up cleanly without .env"; cat dev-smoke.log; kill $DEV_PID 2>/dev/null; exit 1
+          fi
+          curl -fsS http://127.0.0.1:5197/ > /dev/null || { echo "::error::SPA did not respond"; kill $DEV_PID 2>/dev/null; exit 1; }
+          kill $DEV_PID 2>/dev/null; wait $DEV_PID 2>/dev/null
+          echo "dev smoke OK (boots without .env)"
       - name: SQL syntax check (migrations parse)
         shell: bash
         run: |
