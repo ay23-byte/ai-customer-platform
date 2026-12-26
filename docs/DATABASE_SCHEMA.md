@@ -32,8 +32,15 @@ the legacy prototype database as well as a clean project.
 | `usage_events` | Metering source of truth | type CHECK; (workspace,type,created) index |
 | `audit_logs` | Sensitive-action log | workspace FK |
 | `integrations` | Adapter registry rows | unique(workspace,type,name) |
-| `api_keys` | Workspace REST keys | SHA-256 hash unique; prefix for display |
-| `webhook_endpoints` | Outbound webhooks | signing secret server-only |
+| `api_keys` | Workspace REST keys | SHA-256 hash unique; prefix for display; `scopes text[]` (0010, backfilled for legacy keys) |
+| `webhook_endpoints` | Outbound webhooks | signing secret server-only; `signing_secret_encrypted` (0010, AES-256-GCM; legacy plaintext cleared on rotate) |
+| `integration_connections` | Per-workspace connector state (0010) | unique(workspace, connector); credentials encrypted only; status CHECK |
+| `event_outbox` | Durable event ledger (0010) | unique(workspace, idempotency_key) partial; redacted payloads |
+| `webhook_deliveries` | Delivery attempts/ledger (0010) | unique(endpoint, event) partial; retry fields |
+| `incoming_events` | Inbound dedupe ledger (0010) | unique(connector, workspace, external_event_id); service-role only (no authenticated policy) |
+| `email_deliveries` | Email queue/ledger (0010) | unique(workspace, dedupe_key) |
+| `sync_runs` | Sync attempt ledger (0010) | status CHECK (running/complete/failed) |
+| `conversations`/`messages` (0010 indexes) | Omnichannel identity | partial uniques on `metadata->>external_conversation_id` / `external_message_id` |
 | `widget_configurations` | Embed config per workspace | unique(workspace_id, public_key) |
 | `processed_webhook_events` | Webhook idempotency | PK(provider,event_id) |
 

@@ -101,7 +101,7 @@ Status is updated as batches land; live rows stay BLOCKED.
 |---|---|---|---|---|
 | ST-01 | H | Catalog statuses hardcoded globally; "verified" overstated (RA-01); per-workspace state ignored | Computed per-workspace status from connection records (not_configured → configured_unverified → connected_verified / degraded / failed / disconnected) with last-test/last-event/last-delivery/sync facts | status unit tests |
 | DX-01 | M | Dashboard lacks scopes/expiry, delivery history, connector management | Integrations page completed: API keys (scopes/expiry/revoke), webhooks (events, deliveries, retry, deactivate, rotate), connector cards (configure/test/disconnect/sync), widget section | frontend tests |
-| DOC-01 | M | No integration architecture/OpenAPI docs | `INTEGRATION_ARCHITECTURE`, `REST_API_GUIDE`, `WEBHOOK_GUIDE`, `WIDGET_INSTALLATION_GUIDE`, per-connector guides, `CONNECTOR_DEVELOPMENT_GUIDE`, OpenAPI spec matching implemented routes | docs cross-checked against routes |
+| DOC-01 | M | No integration architecture/OpenAPI docs | `INTEGRATIONS_ARCHITECTURE.md` (incl. connector-dev contract), `REST_API_REFERENCE.md`, `WEBHOOKS_GUIDE.md`, `WIDGET_INSTALLATION_GUIDE.md`, `GET /api/openapi` spec test-guarded against handler files | docs cross-checked against routes |
 
 ### Verified already-good (kept, regression-covered)
 
@@ -117,14 +117,60 @@ audit logging on key/webhook mutations; Stripe receiver pattern
 - Live Shopify/WooCommerce/Slack/WhatsApp verification: partner apps,
   merchant stores, Meta business verification, WhatsApp number/window
   approval and Slack workspace installs require an authorized operator.
-- Real email delivery: operator-configured SMTP/relay credentials;
-  capture transport proves pipeline logic only.
+- Real email delivery: operator-configured provider transport;
+  the shipped mock transport proves pipeline logic only (labelled
+  mock in every status surface).
 - Hosted Supabase apply of migration 0010 (and 0006–0009) + real
   Auth/SMTP/Stripe: no staging credentials. Migration is additive and
   verified on local PostgreSQL.
 - Playwright/browser execution and downloadable WordPress runtime:
   fixtures + static checks only in this environment.
 
-## 3. Validation evidence (filled at completion)
+## 3. Validation evidence (completion record)
 
-See final report + `docs/INTEGRATION_ARCHITECTURE.md`.
+Delivered in five batches on top of Phase 04 (`ba42250`):
+
+1. `9ad6d13` — audit ledger, migration 0010, credential/event/registry
+   core, nested `/api/v1` + `/api/webhooks` local routing parity.
+2. `97f9cc8` — signed webhook delivery engine, scoped REST API v1 +
+   OpenAPI, encrypted webhook secrets, event emission in the five
+   business handlers + knowledge worker, widget WG-01 fix.
+3. `c383be3` — incoming framework, omnichannel ingestion, sync engine,
+   generic connector, widget WG-02/WG-03.
+4. `a3df67c` — Slack / Shopify / WooCommerce / WordPress (+plugin) /
+   WhatsApp / email connectors.
+5. `f5a07d5` — dashboard completion, integrations worker, local
+   verification script; docs + harness Phase 05 checks follow in the
+   closing docs commit.
+
+Final gate results (this branch):
+
+- `npm ci --ignore-scripts` — clean, 0 vulnerabilities.
+- `npm run typecheck` — clean.
+- `npm run lint` — 0 errors (185 pre-existing-style warnings, mostly
+  `any` in the new dashboard; baseline was 171).
+- `npm run test` — **313/313 across 30 files** (250 Phase 01–04 +
+  63 new Phase 05: integrations-core 14, webhooks 12, REST API 11,
+  incoming/omnichannel 7, sync 5, connectors 13, +1 harness-adjacent).
+- `npm run build` — OK (pre-existing chunk-size warning only).
+- `npm audit --audit-level=high` — 0 vulnerabilities.
+- `python3 scripts/check-sql.py` — OK for migrations 0001–0010.
+- `python3 scripts/verify-postgres.py` — **107/107** (94 prior + 13
+  Phase 05: scopes column, connection uniqueness/status CHECK,
+  RLS manager-vs-viewer behavior, outbox/incoming/delivery/email
+  uniqueness, service-only `incoming_events`, omnichannel partial
+  unique indexes, sync ledger).
+- `node scripts/verify-integrations.mjs` — **20/20** network-free
+  contract checks (signatures, AES-GCM, fan-out→dead-letter, key auth
+  matrix, dedupe, omnichannel, sync preservation).
+
+CI on PR #7 (ubuntu/windows/postgres) must be green before merge; do
+not merge with red checks.
+
+### Still BLOCKED (unchanged, by design)
+
+Live connector verification (all providers), real email transport,
+hosted Supabase application of migrations 0006–0010, real Auth/SMTP/
+Stripe, browser/Playwright execution, Docker. Evidence for those must
+come from an authorized operator environment; fixture tests are the
+ceiling here and statuses say so.

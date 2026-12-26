@@ -95,7 +95,39 @@ CSV export: `date,conversations,escalated`.
 - `PUT/DELETE /api/billing` → `410 gone` (state changes only via webhooks).
 - `POST /api/billing-webhook` — Stripe → server. `Stripe-Signature` header verified; idempotent. Handles `checkout.session.completed`, `customer.subscription.*`, `invoice.paid|payment_failed|finalized`, `charge.refunded` (invoice status sync).
 
-## Integrations
+## Integrations & public REST API (Phase 05)
 
-- `GET /api/integrations` — perm `integrations:manage`: `{catalog[{type,name,status,note}], api_keys[], webhook_endpoints[]}`. Catalog statuses: `widget`, `rest_api`, `webhooks` = ready; `email`, `shopify`, `wordpress` (plugin), `woocommerce`, `slack`, `whatsapp` = `not_configured` with the missing credential named.
-- `POST /api/integrations` actions: `create_api_key {name}` (returns raw key once: `rw_live_…`; only SHA-256 stored), `revoke_api_key {id}`, `create_webhook {url, events?}` (returns signing secret once), `test_webhook {id}` (signed ping, reports HTTP status), `delete_webhook {id}`.
+Full detail: `REST_API_REFERENCE.md`, `WEBHOOKS_GUIDE.md`,
+`INTEGRATIONS_ARCHITECTURE.md`. Machine-readable contract:
+`GET /api/openapi` (OpenAPI 3.1).
+
+- **Public REST API** — `Authorization: Bearer rw_live_…` scoped keys
+  (SHA-256 hashed; revoked/expired rejected every request):
+  `GET /api/v1/agents[/{id}]`, `GET|POST|PATCH /api/v1/conversations[/{id}]`,
+  `GET|POST /api/v1/messages`, `GET|POST|PATCH /api/v1/tickets[/{id}]`,
+  `GET /api/v1/knowledge[/{id}]` (+`?source_id=` chunks), `GET /api/v1/metrics`.
+  Scopes: `agents:read`, `conversations:read|write`, `messages:write`,
+  `tickets:read|write`, `knowledge:read`, `metrics:read`. List envelope
+  `{data, pagination{limit,offset,total}}`; creates accept
+  `Idempotency-Key` (replay → 200 + `Idempotent-Replay: true`).
+- `GET /api/integrations` — perm `integrations:manage`:
+  `{catalog[…], api_keys[], webhook_endpoints[], connections[], sync_runs[],
+  email_deliveries[], encryption_configured, available_scopes, available_events}`.
+  Catalog statuses are computed per workspace (`connected_verified`,
+  `configured_unverified`, `degraded`, `synchronizing`, `failed`,
+  `disconnected`, `not_configured`, `not_implemented`); stored credentials
+  never count as verification.
+- `POST /api/integrations` actions: `create_api_key {name, scopes?, expires_at?}`
+  (raw key once), `revoke_api_key {id}`, `create_webhook {url, events?,
+  description?}` (signing secret once; stored AES-256-GCM encrypted),
+  `update_webhook {id, active?, events?, url?, description?}`,
+  `rotate_webhook_secret {id}`, `test_webhook {id}` (ledgered signed ping),
+  `list_deliveries {endpoint_id?, status?, limit?}`, `retry_delivery {id}`,
+  `delete_webhook {id}`, `upsert_connection {connector, config, credentials?}`,
+  `test_connection {connector}`, `disconnect_connection {connector}`,
+  `sync_now {connector}`, `send_notification {connector, …}`,
+  `test_email {to}`, `list_email_deliveries {status?, limit?}`.
+- `POST /api/webhooks/incoming?connector=…&workspace_id=…` — signed inbound
+  receiver (generic/Slack/WhatsApp + future channels); signature verified
+  before parsing, events deduped in `incoming_events`. `GET` answers
+  provider setup handshakes (WhatsApp `hub.challenge`).
