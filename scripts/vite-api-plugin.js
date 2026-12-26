@@ -14,11 +14,21 @@ const apiDir = path.join(
   'api'
 );
 
-const routes = new Set(
-  readdirSync(apiDir)
-    .filter((f) => f.endsWith('.js'))
-    .map((f) => f.replace(/\.js$/, ''))
-);
+// Recursive discovery mirrors scripts/server.mjs (Phase 05 nested routes).
+function discoverRoutes(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('_')) continue;
+    if (entry.isDirectory()) out.push(...discoverRoutes(path.join(dir, entry.name), `${prefix}${entry.name}/`));
+    else if (entry.isFile() && entry.name.endsWith('.js')) out.push(`${prefix}${entry.name.replace(/\.js$/, '')}`);
+  }
+  return out;
+}
+const routes = discoverRoutes(apiDir).sort((a, b) => b.length - a.length);
+function matchRoute(pathname) {
+  const rest = pathname.slice('/api/'.length);
+  return routes.find((r) => rest === r || rest.startsWith(`${r}/`)) || null;
+}
 
 export default function resolveAiApiPlugin() {
   // API handlers read process.env; Vite only injects VITE_* into
@@ -32,9 +42,9 @@ export default function resolveAiApiPlugin() {
 
     if (!url.pathname.startsWith('/api/')) return next();
 
-    const name = url.pathname.slice('/api/'.length).split('/')[0];
+    const name = matchRoute(url.pathname);
 
-    if (!routes.has(name)) return next();
+    if (!name) return next();
 
     req.query = Object.fromEntries(url.searchParams.entries());
 

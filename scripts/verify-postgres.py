@@ -552,7 +552,7 @@ def main():
               where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'
                 and table_name <> 'rate_limit_windows'
             """)
-            check("0006/0007: authenticated SELECT on all 21 app tables", cur.fetchone()[0] == 21)
+            check("0006/0007: authenticated SELECT on all 27 app tables", cur.fetchone()[0] == 27)
             cur.execute("""
               select has_table_privilege('authenticated','public.subscriptions','INSERT'),
                      has_table_privilege('authenticated','public.audit_logs','INSERT'),
@@ -575,7 +575,7 @@ def main():
             _pe, _pd, _pmu, _pmr, _pwo, _pwn = cur.fetchone()
             check("0007: column least-privilege (profiles/members/workspaces)",
                   (_pe, _pd, _pmu, _pmr, _pwo, _pwn) == (False, True, False, True, False, True))
-            check("0006: authenticated granted on all app tables (21 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
+            check("0006: authenticated granted on all app tables (27 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
             cur.execute("""
               select count(*) from information_schema.table_privileges
               where table_schema='public' and grantee='authenticated' and table_name='rate_limit_windows'
