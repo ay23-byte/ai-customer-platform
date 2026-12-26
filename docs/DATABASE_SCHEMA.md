@@ -1,15 +1,16 @@
 # ResolveAI — Database Schema
 
 Postgres (Supabase) with `pgcrypto` + `pgvector`. Migrations in
-`supabase/migrations/` apply in filename order (`0001` → `0004`) and are
+`supabase/migrations/` apply in filename order (`0001` → `0006`) and are
 idempotent (`IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`) so they can run over
 the legacy prototype database as well as a clean project.
 
-> Verification status: all four migration files pass PostgreSQL grammar
-> parsing (pglast, also enforced in CI). **Live execution against Postgres is
-> BLOCKED in the authoring sandbox** (no Postgres/Supabase available there) —
-> run `supabase db push` (or paste into the SQL editor) on a staging project,
-> then `supabase/tests/rls_isolation.sql` via psql. See IMPLEMENTATION_LEDGER.
+> Verification status: all migration files pass PostgreSQL grammar
+> parsing (pglast, also enforced in CI). > **`scripts/verify-postgres.py` executes all migrations on real PostgreSQL
+> 16 + pgvector: 49/49 checks** (fresh install, legacy upgrade, RLS
+> isolation, rate limits, 0006 grants, dump/restore). Hosted-project
+> execution (`supabase db push` + `supabase/tests/rls_isolation.sql`)
+> remains the buyer's staging step. See IMPLEMENTATION_LEDGER / PHASE_01_LEDGER.
 
 ## Tables
 
@@ -39,6 +40,21 @@ the legacy prototype database as well as a clean project.
 Every tenant-owned row carries `workspace_id` (FK → workspaces, cascade
 delete). `messages.workspace_id` is denormalized from its conversation for
 RLS/query simplicity and is always written by server code.
+
+## Privileges (0006 — least privilege, reproducible)
+
+Object privileges are declared in-repo (no dashboard-only state):
+
+| Role | Tables | RPCs / functions |
+|---|---|---|
+| `authenticated` | SELECT/INSERT/UPDATE/DELETE on all app tables except `rate_limit_windows` (RLS still gates rows) | EXECUTE: `create_workspace`, `accept_workspace_invite`, `match_knowledge_chunks`, RLS helpers |
+| `service_role` | ALL on every table incl. `rate_limit_windows` | EXECUTE: `consume_rate_limit` (+ all above) |
+| `anon`, `PUBLIC` | none | none (`PUBLIC` revoked — PG grants EXECUTE to PUBLIC by default) |
+
+Trigger functions (`touch_updated_at`, `guard_last_owner`, `handle_new_user`)
+are executable by nobody directly; triggers still fire. Default privileges
+for future `public` objects follow the same posture. The migration is
+role-existence guarded, so it applies on Supabase and vanilla Postgres alike.
 
 ## RLS (0003)
 
@@ -76,7 +92,7 @@ re-indexing (`POST /api/knowledge?action=reindex`).
 ## Legacy upgrade procedure (prototype DB → this schema)
 
 1. Back up (Supabase dashboard → Database → Backups / `pg_dump`).
-2. Apply 0001–0004. Legacy rows keep `workspace_id = NULL` initially.
+2. Apply 0001–0006. Legacy rows keep `workspace_id = NULL` initially.
 3. Create the owner workspace via the app (sign up → onboarding), then in SQL
    assign legacy rows: `update public.agents set workspace_id = '<ws>' …`
    per table (agents, knowledge_sources, conversations→messages via

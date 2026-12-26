@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased — Phase 01: Code Consolidation & Engineering Stabilization (2026-12-26)
+
+Branch consolidation (main PR #5/#6 integrated with PR #4, no functional loss);
+cross-platform startup fixed (dependency-free `.env` loader, plain-`vite` dev
+scripts, `pathToFileURL`, `.gitattributes`, `.nvmrc`); chat message persistence
+hardened (groundedness/citations/metadata normalization, idempotency-key dedupe,
+explicit insert errors) with regression tests; knowledge reindex refactored into
+a guarded, workspace-scoped admin utility (`--workspace` + `--confirm`,
+dimension-checked, dry-run); migration `0006` declares least-privilege grants
+reproducibly (anon/PUBLIC nothing, service_role-only rate limits); `.env.example`
+completed against a full code audit; CI gains a Windows matrix job and a
+cross-platform SQL parse script. Evidence: 119/119 unit tests, 49/49 PostgreSQL
+checks, typecheck/lint/build/audit clean. Hosted Supabase apply, Windows CI run,
+Docker build and browser checks remain BLOCKED pending external evidence — see
+`docs/PHASE_01_LEDGER.md`.
+
 ## 1.0.0 — Source-code release package (2026-12-25)
 
 Buyer-ready source release: production Node server + Docker packaging,

@@ -109,3 +109,25 @@ user is throttled, wait for the window reset; counters live in
 
 - Rollup's chunk-size warning is informational. `npm run lint` currently
   reports pre-existing `any` warnings (0 errors) — see Known Limitations.
+
+## Fresh clone: `npm run dev` errors or API says not configured
+
+- Since Phase 01 the dev scripts are plain `vite` — **no `.env` file is
+  required to start the server** on Windows/macOS/Linux. If you see
+  `node: --env-file=.env: not found` you are on a pre-Phase-01 checkout.
+- With no `.env`, the UI loads and `GET /api/health` reports
+  `database_configured:false` (structured JSON, not a crash). Copy
+  `.env.example` → `.env` and fill values to enable features; restart dev.
+- `.env` parsing tolerates BOM, CRLF, quotes and comments
+  (`scripts/env-file.mjs`); real environment variables always win over file values.
+- Windows path errors importing API handlers were fixed via `pathToFileURL`
+  in `scripts/vite-api-plugin.js` / `scripts/server.mjs`.
+
+## `reindex-knowledge.mjs` refuses to run
+
+- `--workspace` and `--confirm` (same UUID) are both required — this is an
+  explicit-operator-authorization guard, not a bug. Mismatched UUIDs are refused.
+- Missing Supabase config exits with a message naming the variables to set
+  (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`); values are never printed.
+- Use `--dry-run` first: it reports planned/skipped counts and writes nothing.
+  `--embedder mock` is for offline rehearsal only (deterministic vectors).

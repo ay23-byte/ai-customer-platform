@@ -36,12 +36,14 @@ shouldn't answer. Built with React + Vite + Tailwind, Supabase
 ```bash
 npm ci --ignore-scripts
 cp .env.example .env   # fill in Supabase + at least one AI provider key
-# apply supabase/migrations/0001..0004 to your Supabase project
+# apply supabase/migrations/0001..0006 to your Supabase project (in order)
 npm run dev            # http://localhost:5173  (+ /api/health to check config)
 ```
 
 Without env vars the UI loads and explains exactly what is missing — there is
-no demo mode and no fake data.
+no demo mode and no fake data. `npm run dev` works on Windows, macOS and
+Linux with or without a `.env` file (the dev server loads `.env` itself);
+Node 22 is pinned in `.nvmrc` (`engines: >=20`).
 
 ## Scripts
 
@@ -52,6 +54,8 @@ no demo mode and no fake data.
 | `npm run lint` | ESLint (0 errors; legacy `any` warnings tracked) |
 | `npm run typecheck` | `tsc -b` |
 | `npm test` | Vitest unit + API import-graph tests |
+| `node reindex-knowledge.mjs --workspace <uuid> --confirm <same-uuid> [--dry-run]` | Re-embed knowledge chunks for one workspace (explicit confirmation required; see `scripts/reindex-lib.mjs`) |
+| `python3 scripts/verify-postgres.py` | Full migration + RLS + grants verification on real PostgreSQL (49 checks) |
 
 ## Documentation
 
@@ -70,6 +74,7 @@ no demo mode and no fake data.
 | `docs/PERFORMANCE_REPORT.md` · `COST_ANALYSIS.md` | Budgets/load plan · unit economics |
 | `docs/COMMERCIAL_READINESS.md` · `LAUNCH_CHECKLIST.md` | Launch gates |
 | `docs/INCIDENT_RESPONSE.md` · `docs/legal/` | Ops playbook · legal drafts (REQUIRES COUNSEL) |
+| `docs/PHASE_01_LEDGER.md` | Phase 01 consolidation/stabilization audit, evidence, blockers |
 
 ## Environment variables
 
@@ -86,7 +91,7 @@ api/            Serverless endpoints (Vercel) — same handlers run in dev
 api/_lib/       http/auth/rbac/db/validate/audit/usage/billing/ingest + ai/
 src/            React SPA (auth-gated dashboard)
 public/widget.js  Embeddable customer-site widget
-supabase/       Migrations 0001–0004 + RLS isolation test script
+supabase/       Migrations 0001–0006 + RLS isolation test script
 tests/          Vitest suites        evals/   AI evaluation dataset
 docs/           Documentation set    scripts/  dev adapter + eval runner
 ```

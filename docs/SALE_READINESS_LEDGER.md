@@ -71,6 +71,22 @@ Each maps to exactly one BLOCKED item above; all other work continues.
 
 ## Change log
 
+- 2026-12-26 — **Phase 01 (consolidation & stabilization)** on PR #4 branch:
+  main merged (`8348629`, conflicts resolved losslessly); cross-platform
+  `.env` loading (`scripts/env-file.mjs`, dev boots with/without `.env` —
+  live-smoke-proven); chat persistence hardening (`persistTurnMessages`
+  normalizers + idempotency dedupe + explicit errors, 11 tests); reindex
+  utility refactored (`scripts/reindex-lib.mjs`, guarded `--workspace`/
+  `--confirm`, 11 tests); migration `0006` least-privilege grants (anon/
+  PUBLIC revoked, RLS untouched) with 10 new harness checks; `.env.example`
+  audit-complete; CI Windows matrix + `scripts/check-sql.py`. Evidence:
+  **119/119** unit tests, **49/49** PostgreSQL harness, typecheck clean,
+  lint 0 errors, build OK, `npm audit` 0 vulns. Full detail:
+  `docs/PHASE_01_LEDGER.md`. BLOCKED (unchanged): hosted Supabase/Stripe/AI/
+  email verification, Windows execution until first windows-latest CI run,
+  Docker image build, Playwright/screenshots (no browser/Docker in sandbox).
+  Phase 01 is *substantially* complete in-sandbox; formal completion needs
+  the Windows CI + hosted-0006 evidence attached to PR #4.
 - 2026-12-25 — UI/UX pass: real global search (+sanitizeSearch hardening),
   notifications + account menus, demo workspace, agents deep-link + create
   form, emerald analytics bars, visual E2E spec. 92/92 tests, lint 0 errors.
