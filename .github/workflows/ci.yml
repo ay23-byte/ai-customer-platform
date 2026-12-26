@@ -51,7 +51,7 @@ jobs:
             echo "::error::dev server did not come up cleanly without .env"; cat dev-smoke.log; kill $DEV_PID 2>/dev/null; exit 1
           fi
           curl -fsS http://127.0.0.1:5197/ > /dev/null || { echo "::error::SPA did not respond"; kill $DEV_PID 2>/dev/null; exit 1; }
-          kill $DEV_PID 2>/dev/null; wait $DEV_PID 2>/dev/null
+          kill $DEV_PID 2>/dev/null; wait $DEV_PID 2>/dev/null || true  # wait returns 143 on SIGTERM; not a failure under bash -e
           echo "dev smoke OK (boots without .env)"
       - name: SQL syntax check (migrations parse)
         shell: bash
