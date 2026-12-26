@@ -4,10 +4,10 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node --env-file=.env node_modules/vite/bin/vite.js",
+    "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "node --env-file=.env node_modules/vite/bin/vite.js preview",
+    "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest"
@@ -40,7 +40,7 @@
     "vite": "^7.3.1",
     "vitest": "^5.1.2"
   },
-  "description": "ResolveAI — AI customer support platform (multi-tenant SaaS)",
+  "description": "ResolveAI \u2014 AI customer support platform (multi-tenant SaaS)",
   "engines": {
     "node": ">=20"
   }

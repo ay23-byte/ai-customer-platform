@@ -7,10 +7,12 @@
 // static host separately; this server is the application itself.
 import { createServer } from 'node:http';
 import { createReadStream, readdirSync, statSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { loadDotEnv } from './env-file.mjs';
 import path from 'node:path';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+loadDotEnv(root); // standalone server: honour ./.env like `vite` does (real env wins)
 const distDir = path.join(root, 'dist');
 const apiDir = path.join(root, 'api');
 const routes = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.replace(/\.js$/, '')));
@@ -36,7 +38,7 @@ function securityHeaders(res) {
 
 async function handleApi(req, res, name) {
   req.query = Object.fromEntries(new URL(req.url || '/', 'http://localhost').searchParams.entries());
-  if (!handlerCache.has(name)) handlerCache.set(name, await import(path.join(apiDir, `${name}.js`)));
+  if (!handlerCache.has(name)) handlerCache.set(name, await import(pathToFileURL(path.join(apiDir, `${name}.js`)).href));
   await handlerCache.get(name).default(req, res);
 }
 
