@@ -1,10 +1,37 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Trash2, LogOut, Lock } from 'lucide-react';
 import { useAuth } from '../lib/auth-state';
-import { apiFetch } from '../lib/api';
+import { apiFetch, apiJson } from '../lib/api';
 
 export default function AccountSecurity() {
   const auth = useAuth();
+  const [profile, setProfile] = useState<any>(null);
+  const [displayName, setDisplayName] = useState('');
+  const [avatarUrl, setAvatarUrl] = useState('');
+  const [emailNotifications, setEmailNotifications] = useState(true);
+  const [weeklyDigest, setWeeklyDigest] = useState(false);
+  useEffect(() => {
+    apiJson('/api/me').then((d: any) => {
+      setProfile(d.profile || null);
+      setDisplayName(d.profile?.display_name || '');
+      setAvatarUrl(d.profile?.avatar_url || '');
+      setEmailNotifications(d.profile?.preferences?.email_notifications !== false);
+      setWeeklyDigest(d.profile?.preferences?.weekly_digest === true);
+    }).catch(() => {});
+  }, []);
+  const initials = (displayName.trim() || profile?.email || auth.user?.email || '?').replace(/^\s+/, '').split(/\s+/).map((x: string) => x[0]).join('').slice(0, 2).toUpperCase();
+  const saveProfile = async (e: any) => {
+    e.preventDefault(); setBusy('profile'); setError(''); setNotice('');
+    try {
+      const saved = await apiJson('/api/me', {
+        method: 'PUT',
+        body: { display_name: displayName, avatar_url: avatarUrl, preferences: { email_notifications: emailNotifications, weekly_digest: weeklyDigest } },
+      });
+      setProfile(saved);
+      setNotice('Profile saved.');
+    } catch (err: any) { setError(err?.message || 'Could not save profile'); }
+    finally { setBusy(''); }
+  };
   const [password, setPassword] = useState('');
   const [confirmEmail, setConfirmEmail] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,6 +78,21 @@ export default function AccountSecurity() {
       <div><h1 className='font-display text-3xl font-bold'>Profile &amp; security</h1><p className='text-slate-500 mt-1'>Signed in as <b>{auth.user?.email}</b></p></div>
       {notice && <div role='status' className='bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm'>{notice}</div>}
       {error && <div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm'>{error}</div>}
+
+      <form onSubmit={saveProfile} className='bg-white rounded-3xl ring-1 ring-slate-100 p-6'>
+        <h2 className='font-display font-bold flex gap-2 items-center'><span className='w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white grid place-items-center text-xs font-bold'>{initials}</span> Profile</h2>
+        <div className='grid sm:grid-cols-2 gap-3 mt-4'>
+          <label className='block'><span className='text-xs font-bold'>Display name</span><input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={120} className='w-full mt-1 ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-sm' /></label>
+          <label className='block'><span className='text-xs font-bold'>Avatar URL (https, optional)</span><input type='url' value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder='https://… (leave empty for initials)' className='w-full mt-1 ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-sm' /></label>
+        </div>
+        {avatarUrl.startsWith('https://') && <img src={avatarUrl} alt='' className='w-12 h-12 rounded-full object-cover mt-3 ring-1 ring-slate-200' onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
+        <div className='flex flex-wrap gap-6 mt-4 text-sm'>
+          <label className='flex gap-2 items-center'><input type='checkbox' checked={emailNotifications} onChange={(e) => setEmailNotifications(e.target.checked)} /> Email notifications</label>
+          <label className='flex gap-2 items-center'><input type='checkbox' checked={weeklyDigest} onChange={(e) => setWeeklyDigest(e.target.checked)} /> Weekly activity digest</label>
+        </div>
+        <p className='text-xs text-slate-400 mt-2'>Preferences are stored on your profile. Email delivery itself depends on server SMTP configuration.</p>
+        <button disabled={!!busy} className='mt-4 bg-slate-950 text-white px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50'>{busy === 'profile' ? 'Saving…' : 'Save profile'}</button>
+      </form>
 
       <form onSubmit={changePassword} className='bg-white rounded-3xl ring-1 ring-slate-100 p-6'>
         <h2 className='font-display font-bold flex gap-2 items-center'><Lock size={18} /> Change password</h2>

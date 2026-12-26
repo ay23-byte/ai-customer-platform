@@ -3,7 +3,7 @@ import { enforceRateLimit } from './_lib/ratelimit.js';
 import { requireUser, requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { isServiceConfigured } from './_lib/env.js';
-import { reqString, optString, optBool } from './_lib/validate.js';
+import { reqString, optString } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
 /** Workspace tables included in a full export. Deliberately excludes

@@ -338,7 +338,10 @@ function Shell() {
 function Gate() {
   const auth = useAuth();
   if (auth.loading) return <div className='min-h-screen grid place-items-center bg-[#0b0618] text-white/60 text-sm'>Loading ResolveAI…</div>;
-  if (!auth.user) return <Auth />;
+  // Password-recovery links land with ?reset=1 AND a live recovery session;
+  // the update-password screen must win over the dashboard in that case.
+  const isReset = new URLSearchParams(window.location.search).get('reset') === '1';
+  if (!auth.user || isReset) return <Auth />;
   return <Shell />;
 }
 

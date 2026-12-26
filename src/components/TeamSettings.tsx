@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Save, Bot, UserPlus, Trash2 } from 'lucide-react';
 import { apiFetch, apiJson, asArray } from '../lib/api';
+import { useAuth } from '../lib/auth-state';
+import { getWorkspaceId } from '../lib/api';
 
 const ROLES = ['owner', 'admin', 'agent', 'analyst', 'viewer'];
 
 export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
+  const auth = useAuth();
   const [members, setMembers] = useState<any[]>([]);
+  const [invites, setInvites] = useState<any[]>([]);
   const [agents, setAgents] = useState<any[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('agent');
@@ -33,6 +37,7 @@ export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
 
   const load = () => {
     apiFetch('/api/workspaces?action=members').then((r) => r.json()).then((d) => setMembers(asArray(d))).catch(() => {});
+    apiFetch('/api/workspaces?action=invites').then((r) => r.json()).then((d) => setInvites(asArray(d))).catch(() => {});
     apiFetch('/api/agents').then((r) => r.json()).then((d) => setAgents(asArray(d))).catch(() => {});
   };
   useEffect(() => { load(); }, []);
@@ -48,7 +53,7 @@ export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
     try {
       const r = await apiJson('/api/workspaces?action=invite', { method: 'POST', body: { email, role } });
       setNotice(`Invite created for ${r.email} (role ${r.role}, expires ${new Date(r.expires_at).toLocaleString()}). Share this one-time token with them — email delivery ${r.email_status === 'not_sent_configure_smtp' ? 'is NOT configured on this server (SMTP), so the token is shown here instead of being emailed.' : ''} Token: ${r.invite_token}`);
-      setEmail('');
+      setEmail(''); load();
     } catch (err: any) { setNotice(`Invite failed: ${err?.message || err}`); }
     finally { setBusy(false); }
   };
@@ -57,11 +62,32 @@ export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
     try { await apiJson('/api/workspaces?action=member', { method: 'PUT', body: { user_id: userId, role: r } }); load(); }
     catch (err: any) { setNotice(`Role change failed: ${err?.message || err}`); }
   };
+  const cancelInvite = async (id: string) => {
+    try { await apiJson('/api/workspaces?action=invite-cancel', { method: 'POST', body: { id } }); setNotice('Invite cancelled.'); load(); }
+    catch (err: any) { setNotice(`Cancel failed: ${err?.message || err}`); }
+  };
+  const transferOwnership = async (userId: string, name: string) => {
+    if (!confirm(`Transfer workspace ownership to ${name}? You will become an admin. This is recorded in the audit log.`)) return;
+    try {
+      await apiJson('/api/workspaces?action=transfer-ownership', { method: 'POST', body: { user_id: userId } });
+      setNotice(`Ownership transferred to ${name}. Reloading…`);
+      setTimeout(() => window.location.reload(), 800);
+    } catch (err: any) { setNotice(`Transfer failed: ${err?.message || err}`); }
+  };
+  const leaveWorkspace = async () => {
+    if (!confirm('Leave this workspace? You will lose access to its data. (Owners must transfer ownership first.)')) return;
+    try {
+      await apiJson('/api/workspaces?action=leave', { method: 'POST', body: {} });
+      window.location.reload();
+    } catch (err: any) { setNotice(`Leave failed: ${err?.message || err}`); }
+  };
   const removeMember = async (userId: string) => {
     if (!confirm('Remove this member from the workspace?')) return;
     try { await apiJson('/api/workspaces?action=member', { method: 'DELETE', body: { user_id: userId } }); load(); }
     catch (err: any) { setNotice(`Remove failed: ${err?.message || err}`); }
   };
+
+  const selfRole = members.find((m) => m.user_id === auth.user?.id)?.role;
 
   return (
     <div className='p-4 sm:p-6 lg:p-8 max-w-[1200px] mx-auto space-y-8'>
@@ -87,10 +113,29 @@ export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
                 </select>
                 <button onClick={() => removeMember(m.user_id)} className='ring-1 ring-rose-200 text-rose-600 rounded-lg px-2.5 py-1.5' title='Remove member' aria-label='Remove member'><Trash2 size={15} /></button>
               </div>
+              {selfRole === 'owner' && m.user_id !== auth.user?.id && m.role !== 'owner' && (
+                <button onClick={() => transferOwnership(m.user_id, m.profile?.display_name || m.profile?.email || 'member')} className='w-full mt-2 py-1.5 rounded-lg text-xs font-bold ring-1 ring-violet-300 text-violet-700 hover:bg-violet-50'>Make owner (transfer ownership)</button>
+              )}
             </div>
           ))}
           {members.length === 0 && <p className='text-slate-400 text-sm'>No members loaded (check permissions — members:read is required).</p>}
         </div>
+        {invites.length > 0 && (
+          <div className='mt-4 bg-white rounded-3xl ring-1 ring-slate-100 p-4'>
+            <h3 className='font-bold text-sm'>Invitations</h3>
+            <ul className='mt-2 space-y-1.5 text-sm'>
+              {invites.map((i) => (
+                <li key={i.id} className='flex items-center gap-2 flex-wrap'>
+                  <span className='truncate'>{i.email}</span>
+                  <span className='text-xs text-slate-500 capitalize'>{i.role}</span>
+                  <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${i.status === 'pending' ? 'bg-emerald-50 text-emerald-700' : i.status === 'accepted' ? 'bg-slate-100 text-slate-600' : 'bg-rose-50 text-rose-600'}`}>{i.status}</span>
+                  {i.status === 'pending' && <button onClick={() => cancelInvite(i.id)} className='ml-auto text-xs font-bold text-rose-600 hover:underline'>Cancel invite</button>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <button onClick={leaveWorkspace} className='mt-4 text-sm font-bold text-rose-600 hover:underline'>Leave this workspace</button>
       </div>
 
       <div>
@@ -118,6 +163,32 @@ export function Team({ focus }: { focus?: 'agents' | 'members' } = {}) {
 export function Settings() {
   const [f, setF] = useState<any>(null);
   const [saved, setSaved] = useState(false);
+  const [wsName, setWsName] = useState('');
+  const [wsBusy, setWsBusy] = useState('');
+  const [wsError, setWsError] = useState('');
+  useEffect(() => {
+    apiJson('/api/workspaces?include_archived=1').then((rows: any) => {
+      const mine = (Array.isArray(rows) ? rows : []).find((r: any) => r.id === getWorkspaceId());
+      if (mine) setWsName(mine.name || '');
+    }).catch(() => {});
+  }, []);
+  const archiveWorkspace = async () => {
+    if (!confirm('Archive this workspace? Members will no longer see it in their workspace list until it is restored.')) return;
+    setWsBusy('archive'); setWsError('');
+    try { await apiJson('/api/workspaces?action=archive', { method: 'POST', body: {} }); window.location.reload(); }
+    catch (err: any) { setWsError(err?.message || 'Archive failed'); }
+    finally { setWsBusy(''); }
+  };
+  const deleteWorkspace = async () => {
+    const typed = prompt(`Type the exact workspace name to permanently delete it:\n\n${wsName}`);
+    if (typed === null) return;
+    setWsBusy('delete'); setWsError('');
+    try {
+      await apiJson('/api/workspaces', { method: 'DELETE', body: { confirm_name: typed } });
+      window.location.reload();
+    } catch (err: any) { setWsError(err?.message || 'Delete failed'); }
+    finally { setWsBusy(''); }
+  };
   useEffect(() => { apiFetch('/api/settings').then((r) => r.json()).then(setF).catch(() => {}); }, []);
   if (!f) return <div className='p-8'>Loading settings…</div>;
   const save = async (e: any) => {
@@ -145,6 +216,15 @@ export function Settings() {
           <div className='flex gap-3 items-center'><div className='w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 grid place-items-center'><Bot /></div><div><b>{f.bot_name}</b><div className='text-xs text-emerald-300'>● Online</div></div></div>
           <div className='bg-white text-slate-800 rounded-3xl rounded-bl-md p-4 mt-4 text-sm'>{f.welcome_message}</div>
           <p className='text-xs text-white/50 mt-3'>Live preview · {f.tone} tone · escalates below {f.escalation_threshold}% groundedness</p>
+        </div>
+      </div>
+      <div className='mt-6 bg-rose-50 rounded-3xl ring-1 ring-rose-200 p-6'>
+        <h2 className='font-display font-bold text-rose-800'>Workspace</h2>
+        <p className='text-sm text-rose-700/70 mt-1'>Archive hides the workspace from member lists (data kept, reversible by API). Deleting permanently destroys the workspace and all its data — export first if you need a copy.</p>
+        {wsError && <div role='alert' className='mt-3 bg-white/70 ring-1 ring-rose-300 text-rose-700 rounded-xl px-3 py-2 text-sm'>{wsError}</div>}
+        <div className='flex flex-wrap gap-2 mt-4'>
+          <button disabled={!!wsBusy} onClick={archiveWorkspace} className='bg-white ring-1 ring-rose-300 text-rose-700 px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50'>{wsBusy === 'archive' ? 'Archiving…' : 'Archive workspace'}</button>
+          <button disabled={!!wsBusy} onClick={deleteWorkspace} className='bg-rose-600 text-white px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50'>{wsBusy === 'delete' ? 'Deleting…' : 'Delete workspace permanently'}</button>
         </div>
       </div>
     </div>

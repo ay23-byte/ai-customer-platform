@@ -12,13 +12,17 @@ export default function Auth() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
   const run = async (fn: () => Promise<void>, ok?: string) => {
-    setBusy(true); setError(''); setNotice('');
+    setBusy(true); setError(''); setNotice(''); setUnconfirmed(false);
     try { await fn(); if (ok) setNotice(ok); }
-    catch (e: any) { setError(e?.message || 'Something went wrong'); }
+    catch (e: any) {
+      setError(e?.message || 'Something went wrong');
+      if (e?.code === 'email_not_confirmed') setUnconfirmed(true);
+    }
     finally { setBusy(false); }
   };
 
@@ -53,7 +57,7 @@ export default function Auth() {
           <h2 className="font-display text-2xl font-bold">{mode === 'login' ? 'Welcome back' : mode === 'signup' ? 'Create your account' : mode === 'reset' ? 'Reset your password' : 'Set a new password'}</h2>
           <p className="text-white/50 text-sm mt-1">{mode === 'login' ? 'Sign in to your workspace.' : mode === 'signup' ? 'Start with a free trial workspace — no card required.' : 'We\'ll email you a secure reset link.'}</p>
 
-          {error && <div role="alert" className="mt-4 bg-rose-500/15 ring-1 ring-rose-400/40 text-rose-200 rounded-xl px-3 py-2.5 text-sm flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5" />{error}</div>}
+          {error && <div role="alert" className="mt-4 bg-rose-500/15 ring-1 ring-rose-400/40 text-rose-200 rounded-xl px-3 py-2.5 text-sm flex gap-2"><AlertTriangle size={16} className="shrink-0 mt-0.5" /><span>{error}{unconfirmed && email && <> <button type='button' disabled={busy} onClick={() => run(() => auth.resendConfirmation(email), 'Confirmation email re-sent — check your inbox.')} className='underline font-bold disabled:opacity-50'>Resend confirmation email</button></>}</span></div>}
           {notice && <div role="status" className="mt-4 bg-emerald-500/15 ring-1 ring-emerald-400/40 text-emerald-200 rounded-xl px-3 py-2.5 text-sm flex gap-2"><CheckCircle2 size={16} className="shrink-0 mt-0.5" />{notice}</div>}
 
           <form className="mt-6 space-y-3" onSubmit={(e) => {
@@ -61,7 +65,14 @@ export default function Auth() {
             if (mode === 'login') void run(() => auth.signIn(email, password));
             else if (mode === 'signup') void run(async () => { const r = await auth.signUp(email, password, name); if (r.needsEmailConfirm) { setNotice('Account created — check your inbox to verify your email, then sign in.'); setMode('login'); } }, 'Welcome to ResolveAI');
             else if (mode === 'reset') void run(() => auth.resetPassword(email), 'If an account exists for that email, a reset link is on its way.');
-            else void run(async () => { await auth.updatePassword(password); setMode('login'); }, 'Password updated — sign in with your new password.');
+            else void run(async () => {
+              await auth.updatePassword(password);
+              // End the recovery session so the login screen (not the
+              // dashboard) is shown with the new credentials.
+              await auth.signOut();
+              window.history.replaceState({}, '', window.location.pathname);
+              setMode('login');
+            }, 'Password updated — sign in with your new password.');
           }}>
             {mode === 'signup' && (
               <label className="block"><span className="sr-only">Your name</span><div className="relative"><User size={16} className="absolute left-3 top-3 text-white/40" /><input aria-label="Your name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={field} /></div></label>
