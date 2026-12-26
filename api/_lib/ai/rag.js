@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
-import { embed as embedWithProvider, EMBEDDING_DIM } from './providers.js';
-import { configuredProviders } from '../env.js';
+import { embed as embedWithProvider, EMBEDDING_DIM, EMBEDDING_VERSION, embeddingSpaceKey } from './providers.js';
+import { configuredProviders, providerConfig } from '../env.js';
 
 /** Split text into overlapping chunks bounded by characters, favouring
  * paragraph/sentence boundaries. Deterministic and unit-tested. */
@@ -88,19 +88,42 @@ export function buildSystemPrompt(agent, chunks) {
 }
 
 /** Embed texts with the first configured embedding-capable provider.
- * Returns { vectors, provider } or { vectors: null, error } — callers fall
- * back to keyword retrieval rather than failing ingestion. */
-export async function tryEmbed(texts) {
+ * Returns { vectors, provider, model, dim, version, space } on success or
+ * { vectors: null, provider, error } — callers fall back to keyword
+ * retrieval rather than failing the turn/ingestion. A dimension mismatch
+ * from one provider now ADVANCES to the next provider instead of giving up
+ * (ledger EM-02), and the returned model/space lets callers stamp every
+ * chunk so retrieval can refuse cross-space comparisons (ledger EM-01). */
+export async function tryEmbed(texts, { fetchImpl = fetch } = {}) {
   const providers = configuredProviders().filter((p) => p !== 'anthropic');
+  let lastError = 'no embedding provider configured';
   for (const p of providers) {
     try {
-      const vectors = await embedWithProvider({ provider: p, texts });
-      const ok = vectors.length === texts.length && vectors.every((v) => Array.isArray(v) && v.length === EMBEDDING_DIM);
-      if (!ok) return { vectors: null, provider: p, error: `embedding dimension mismatch (expected ${EMBEDDING_DIM}; see docs/DATABASE_SCHEMA.md)` };
-      return { vectors, provider: p };
-    } catch (e) { /* try next provider */ if (p === providers[providers.length - 1]) return { vectors: null, provider: p, error: e.message }; }
+      const vectors = await embedWithProvider({ provider: p, texts, fetchImpl });
+      const model = providerConfig(p)?.embeddingModel || '';
+      const ok = Array.isArray(vectors) && vectors.length === texts.length
+        && vectors.every((v) => Array.isArray(v) && v.length === EMBEDDING_DIM && v.every((n) => Number.isFinite(n)));
+      if (!ok) {
+        lastError = `embedding dimension mismatch from ${p} (expected ${EMBEDDING_DIM}; see docs/EMBEDDING_COMPATIBILITY.md)`;
+        continue;
+      }
+      return {
+        vectors, provider: p, model, dim: EMBEDDING_DIM, version: EMBEDDING_VERSION,
+        space: embeddingSpaceKey(p, model),
+      };
+    } catch (e) { lastError = e?.detail || e?.message || String(e); /* try next provider */ }
   }
-  return { vectors: null, provider: null, error: 'no embedding provider configured' };
+  return { vectors: null, provider: providers[providers.length - 1] || null, error: lastError };
+}
+
+/** The embedding space the server would use for a query right now:
+ * { provider, model, dim, version, space } or null when no embedding
+ * provider is configured. Retrieval compares vectors only inside it. */
+export function currentEmbeddingSpace() {
+  const p = configuredProviders().find((x) => x !== 'anthropic');
+  if (!p) return null;
+  const model = providerConfig(p)?.embeddingModel || '';
+  return { provider: p, model, dim: EMBEDDING_DIM, version: EMBEDDING_VERSION, space: embeddingSpaceKey(p, model) };
 }
 
 /**

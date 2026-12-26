@@ -1,8 +1,7 @@
 // Reindex core logic (TASK 01.5) — pure-ish helpers + orchestration with
 // injected db/embedder so tests can use deterministic fakes/mocks.
 // The CLI wrapper is ../reindex-knowledge.mjs (repo root).
-import { createHash } from 'node:crypto';
-import { EMBEDDING_DIM } from '../api/_lib/ai/providers.js';
+import { EMBEDDING_DIM, mockEmbeddings } from '../api/_lib/ai/providers.js';
 import { tryEmbed } from '../api/_lib/ai/rag.js';
 
 export { EMBEDDING_DIM };
@@ -46,20 +45,7 @@ export function parseReindexArgs(argv = []) {
  * same vector, always EMBEDDING_DIM long. Never used in production paths
  * unless an operator explicitly passes --embedder mock. */
 export function mockEmbed(texts) {
-  return (texts || []).map((text) => {
-    const out = new Array(EMBEDDING_DIM);
-    let counter = 0;
-    let buf = [];
-    let pos = 0;
-    const nextFloat = () => {
-      if (pos >= buf.length) { buf = createHash('sha256').update(`${text}:${counter++}`).digest(); pos = 0; }
-      return buf[pos++] / 127.5 - 1;
-    };
-    let norm = 0;
-    for (let i = 0; i < EMBEDDING_DIM; i++) { const v = nextFloat(); out[i] = v; norm += v * v; }
-    const scale = norm > 0 ? 1 / Math.sqrt(norm) : 1;
-    return out.map((v) => v * scale);
-  });
+  return mockEmbeddings(texts, EMBEDDING_DIM);
 }
 
 /** Live embedder backed by the production RAG embedding path. */
