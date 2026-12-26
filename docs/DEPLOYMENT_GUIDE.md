@@ -26,7 +26,7 @@ One codebase; the environment is chosen purely by env vars (`.env.example`).
 2. **Database:** apply migrations in order —
    local: `supabase db reset` (or `supabase migration up` on a project);
    hosted: `supabase link --project-ref … && supabase db push`, or paste
-   `supabase/migrations/0001..0007_*.sql` into the SQL editor in order.
+   `supabase/migrations/0001..0012_*.sql` into the SQL editor in order.
    Then run `supabase/tests/rls_isolation.sql` with psql against a *disposable*
    database to verify tenant isolation (see DATABASE_SCHEMA).
 3. **Env:** copy `.env.example` → `.env` (local) or set the same in Vercel →
@@ -113,3 +113,26 @@ integrations `0010`; `0011` is the Phase 08 workspace-delete guard;
 (2s-bounded probe) — use `database_reachable` for readiness, process
 liveness for liveness. Release/rollback: `docs/RELEASE_RUNBOOK.md`;
 backup rehearsal evidence: `docs/BACKUP_AND_RECOVERY.md`.
+
+### Hosted upgrade: apply only 0012 (existing installs that already have 0001–0011)
+
+If your hosted database already has migrations 0001–0011 and only its
+permission grants are missing or damaged, do **not** replay earlier
+migrations. Verify a backup/PITR point exists first, then either:
+
+- **Supabase Dashboard → SQL Editor:** paste
+  `supabase/migrations/0012_hosted_permissions_reconciliation.sql` → Run;
+  then paste `supabase/tests/verify_0012_permissions.sql` → Run and expect
+  `0012 permission matrix verification passed`.
+- **Or from a trusted shell with `psql` installed** (run `--dry-run` first):
+
+  ```sh
+  DATABASE_URL='postgres://…' CONFIRM_APPLY_0012=<exact-db-name> \
+    ./scripts/apply-hosted-0012.sh
+  ```
+
+  The helper applies only 0012 in a single transaction, then runs the
+  read-only verification. It never prints the connection URL and refuses
+  unless `CONFIRM_APPLY_0012` exactly matches the database name parsed
+  from `DATABASE_URL`. Do not paste real credentials into chat, tickets,
+  or committed files.
