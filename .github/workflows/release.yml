@@ -1,0 +1,40 @@
+name: Release packaging
+
+# Phase 07.20/07.27: versioned release artifacts on semver tags (and manual
+# dispatch for dry runs). Packages the buyer tarball + SHA-256 via the same
+# scripts/package-release.sh used locally. No publishing, no credentials,
+# no deployment happens here — attach artifacts to a GitHub Release manually
+# after review (see docs/RELEASE_RUNBOOK.md). Deterministic PR gates live in
+# ci.yml and are unaffected.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: build + package release candidate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (reproducible, from lockfile)
+        run: npm ci --ignore-scripts
+      - name: Production build
+        run: npm run build
+      - name: Package buyer tarball (env-secret exclusion enforced)
+        run: bash scripts/package-release.sh
+      - name: Upload release candidate + checksum
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: resolveai-release-candidate
+          path: dist-release
+          retention-days: 30
+          if-no-files-found: error

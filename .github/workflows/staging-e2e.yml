@@ -1,0 +1,86 @@
+name: Staging E2E (manual, credential-gated)
+
+# Phase 07.20: browser/accessibility/visual E2E only ever runs against a
+# DISPOSABLE staging deployment with operator-supplied secrets. It is
+# manual-dispatch only, separate from deterministic PR checks, and fails
+# loudly (BLOCKED) when secrets are absent instead of reporting a pass.
+# NEVER point E2E_BASE_URL at production.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable:
+        description: 'Type STAGING to confirm the target is a disposable staging deployment (never production)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  preflight:
+    name: preflight · staging secrets (BLOCKED-loud if absent)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify disposable-staging configuration
+        env:
+          CONFIRM: ${{ inputs.confirm_disposable }}
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_USER2_EMAIL: ${{ secrets.E2E_USER2_EMAIL }}
+          E2E_USER2_PASSWORD: ${{ secrets.E2E_USER2_PASSWORD }}
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+        run: |
+          missing=0
+          for v in E2E_BASE_URL E2E_USER_EMAIL E2E_USER_PASSWORD E2E_USER2_EMAIL E2E_USER2_PASSWORD E2E_SUPABASE_URL E2E_SUPABASE_ANON_KEY; do
+            if [ -z "${!v:-}" ]; then
+              echo "::error::BLOCKED: secret $v is not configured (repo Settings → Secrets → Actions). Staging E2E cannot run."
+              missing=1
+            fi
+          done
+          case "${E2E_BASE_URL:-}" in
+            *prod*|*production*) echo "::error::BLOCKED: E2E_BASE_URL looks like production — refusing to run against it."; missing=1 ;;
+          esac
+          if [ "$CONFIRM" != "STAGING" ]; then
+            echo "::error::BLOCKED: explicit confirmation missing — re-run and type STAGING to confirm a disposable target."
+            missing=1
+          fi
+          exit $missing
+
+  playwright:
+    name: browser e2e · chromium/firefox/webkit (staging)
+    needs: preflight
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install (reproducible, from lockfile)
+        run: npm ci --ignore-scripts
+      - name: Install Playwright browsers (chromium, firefox, webkit)
+        run: npx playwright install --with-deps chromium firefox webkit
+      - name: Run staging E2E suite
+        env:
+          E2E_BASE_URL: ${{ secrets.E2E_BASE_URL }}
+          E2E_USER_EMAIL: ${{ secrets.E2E_USER_EMAIL }}
+          E2E_USER_PASSWORD: ${{ secrets.E2E_USER_PASSWORD }}
+          E2E_USER2_EMAIL: ${{ secrets.E2E_USER2_EMAIL }}
+          E2E_USER2_PASSWORD: ${{ secrets.E2E_USER2_PASSWORD }}
+          E2E_SUPABASE_URL: ${{ secrets.E2E_SUPABASE_URL }}
+          E2E_SUPABASE_ANON_KEY: ${{ secrets.E2E_SUPABASE_ANON_KEY }}
+        run: npx playwright test -c e2e/playwright.config.mjs
+      - name: Upload Playwright report + traces
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 14
+          if-no-files-found: ignore
