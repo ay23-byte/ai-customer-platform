@@ -71,6 +71,17 @@ describe('health readiness under DB failure (07.19/07.25)', () => {
     expect(j.database_configured).toBe(false);
     expect(j.database_reachable).toBe(false);
   });
+  it('treats seeded .env.example placeholders as NOT configured (07.24/07.25)', async () => {
+    vi.stubEnv('SUPABASE_URL', 'https://YOUR_PROJECT.supabase.co');
+    vi.stubEnv('SUPABASE_ANON_KEY', 'your-anon-key');
+    vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_...');
+    const res = mkRes();
+    await healthHandler(req(), res);
+    const j = res.json();
+    expect(j.database_configured).toBe(false);
+    expect(j.database_reachable).toBe(false);
+    expect(j.billing_configured).toBe(false);
+  });
 });
 
 describe('honest failure when AI provider unavailable (07.19)', () => {

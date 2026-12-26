@@ -12,6 +12,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { loadDotEnv } from './env-file.mjs';
+import { looksPlaceholder as envLooksPlaceholder } from '../api/_lib/env.js';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 // Honour ./.env like the dev servers do (real env wins). Never fails hard.
@@ -42,8 +43,9 @@ function documentedKeys() {
   return keys;
 }
 
-const looksPlaceholder = (v) =>
-  v === undefined || v.trim() === '' || /your[-_]|example\.com|placeholder|_test_\.\.\.|^\.\.\.$|\.\.\.$/i.test(v.trim());
+// Single source of truth in api/_lib/env.js (07.25): the same predicate
+// gates health readiness + db/billing *_not_configured behaviour.
+const looksPlaceholder = envLooksPlaceholder;
 
 export function classify(documented, env = process.env) {
   return documented.map((key) => {

@@ -9,8 +9,21 @@ export function supabaseAnonKey() {
 export function supabaseServiceKey() {
   return process.env.SUPABASE_SERVICE_ROLE_KEY || '';
 }
-export const isDbConfigured = () => Boolean(supabaseUrl() && supabaseAnonKey());
-export const isServiceConfigured = () => Boolean(supabaseUrl() && supabaseServiceKey());
+// Placeholder detection (07.24/07.25): scripts/install.sh seeds .env from
+// .env.example, whose values (https://YOUR_PROJECT.supabase.co,
+// your-anon-key, sk_test_...) must count as NOT configured everywhere —
+// health readiness, db factories, billing — so a fresh buyer gets honest
+// *_not_configured 503s instead of network calls to a fake project.
+// Single source of truth: scripts/check-env.mjs imports this too.
+export function looksPlaceholder(v) {
+  if (typeof v !== 'string') return true;
+  const t = v.trim();
+  if (!t) return true;
+  return /your[-_]|example\.com|placeholder|\.\.\.$/i.test(t);
+}
+const isSet = (v) => !looksPlaceholder(v);
+export const isDbConfigured = () => isSet(supabaseUrl()) && isSet(supabaseAnonKey());
+export const isServiceConfigured = () => isSet(supabaseUrl()) && isSet(supabaseServiceKey());
 
 export function appUrl() {
   return (process.env.APP_URL || '').replace(/\/$/, '');
@@ -63,7 +76,7 @@ export function providerConfig(name, overrides = {}) {
 export function configuredProviders() {
   return AI_PROVIDERS.filter((p) => {
     const c = providerConfig(p);
-    return c && c.apiKey && (!c.baseUrl || c.baseUrl.startsWith('https://'));
+    return c && isSet(c.apiKey) && (!c.baseUrl || c.baseUrl.startsWith('https://'));
   });
 }
 // Ordered fallback chain: agent/env primary first, then AI_FALLBACK_PROVIDERS.
@@ -75,7 +88,7 @@ export function parseProviderChain(primary, env = process.env) {
 }
 
 // --- Billing (Stripe) -------------------------------------------------------
-export const isBillingConfigured = () => Boolean(process.env.STRIPE_SECRET_KEY);
+export const isBillingConfigured = () => isSet(process.env.STRIPE_SECRET_KEY);
 export function stripePriceIds() {
   const fromJson = jsonEnv('STRIPE_PRICE_IDS', {});
   return {
