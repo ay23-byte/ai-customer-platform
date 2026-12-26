@@ -1,5 +1,6 @@
 import { handleCors, sendJson, sendError, readBody, pagination, queryOf, badRequest, notFound } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { serviceDb } from './_lib/db.js';
 import { reqString, optString, optEnum, optBool, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { contentHash, screenInjection } from './_lib/ai/rag.js';
@@ -59,6 +60,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST' && q.action === 'reindex') {
       const ctx = await requireWorkspace(req, { permission: 'knowledge:manage' });
+      await enforceRateLimit(req, res, `knowledge-reindex:${ctx.user.id}`, { limit: 20, windowMs: 3600_000 });
       const body = await readBody(req);
       const id = reqUuid(body, 'id');
       const db = serviceDb();
@@ -87,6 +89,8 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       const ctx = await requireWorkspace(req, { permission: 'knowledge:manage' });
+      // Uploads/URL fetches + embedding are the expensive paths: cap per user.
+      await enforceRateLimit(req, res, `knowledge-write:${ctx.user.id}`, { limit: 30, windowMs: 3600_000 });
       const body = await readBody(req, { limitBytes: 16 * 1024 * 1024 });
       const title = reqString(body, 'title', { max: 300 });
       const { text, type, sourceUrl, filename, meta } = await resolveIncomingText(body);
@@ -132,6 +136,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'PUT') {
       const ctx = await requireWorkspace(req, { permission: 'knowledge:manage' });
+      await enforceRateLimit(req, res, `knowledge-write:${ctx.user.id}`, { limit: 30, windowMs: 3600_000 });
       const body = await readBody(req, { limitBytes: 4 * 1024 * 1024 });
       const id = reqUuid(body, 'id');
       const db = serviceDb();

@@ -15,8 +15,20 @@ export const notConfigured = (what) => new HttpError(503, `${what}_not_configure
 
 export function requestId() { return randomUUID(); }
 export function clientIp(req) {
-  const xf = req.headers['x-forwarded-for'];
-  if (xf) return String(xf).split(',')[0].trim();
+  // X-Forwarded-For is attacker-controlled unless a trusted proxy sits in
+  // front. Only honour it when the operator has declared one:
+  // TRUST_PROXY_HEADERS=1 (any proxy that overwrites/appends correctly), or
+  // automatically on Vercel (VERCEL=1; the edge appends the real client IP
+  // last, so take the final hop, not a spoofable first entry). Rate-limit
+  // keys and audit IP hashes depend on this not being spoofable.
+  const trustProxy = process.env.TRUST_PROXY_HEADERS === '1' || process.env.VERCEL === '1';
+  if (trustProxy) {
+    const xf = req.headers['x-forwarded-for'];
+    if (xf) {
+      const parts = String(xf).split(',').map((s) => s.trim()).filter(Boolean);
+      if (parts.length) return process.env.VERCEL === '1' ? parts[parts.length - 1] : parts[0];
+    }
+  }
   return req.socket?.remoteAddress || 'unknown';
 }
 
@@ -42,7 +54,7 @@ export function handleCors(req, res, { methods = 'GET, POST, PUT, DELETE, OPTION
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', methods);
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Workspace-Id, Idempotency-Key');
     res.setHeader('Access-Control-Max-Age', '600');
   }
   if (req.method === 'OPTIONS') {

@@ -3,7 +3,7 @@ import { enforceRateLimit } from './_lib/ratelimit.js';
 import { requireUser, requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { isServiceConfigured } from './_lib/env.js';
-import { reqString, optString } from './_lib/validate.js';
+import { reqString, optString, httpsUrlOrEmpty } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
 /** Workspace tables included in a full export. Deliberately excludes
@@ -64,13 +64,8 @@ export function validateProfileUpdate(body = {}) {
     if (!trimmed) throw badRequest('display_name must not be empty');
     payload.display_name = trimmed;
   }
-  const avatarUrl = optString(body, 'avatar_url', { max: 2048 });
-  if (avatarUrl !== undefined) {
-    if (avatarUrl !== '' && !avatarUrl.startsWith('https://')) {
-      throw badRequest('avatar_url must be an https URL (or empty to clear)');
-    }
-    payload.avatar_url = avatarUrl || null;
-  }
+  const avatarUrl = httpsUrlOrEmpty(body, 'avatar_url', { max: 2048 });
+  if (avatarUrl !== undefined) payload.avatar_url = avatarUrl || null;
   if (body.preferences !== undefined) {
     const prefs = body.preferences;
     if (!prefs || typeof prefs !== 'object' || Array.isArray(prefs)) {

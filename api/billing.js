@@ -1,9 +1,9 @@
-import { handleCors, sendJson, sendError, readBody, badRequest } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, badRequest, notConfigured } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { PLANS, createCheckoutSession, createPortalSession } from './_lib/billing.js';
 import { messagesUsedInPeriod } from './_lib/usage.js';
-import { appUrl, isBillingConfigured } from './_lib/env.js';
+import { appUrl, isBillingConfigured, isOriginAllowed } from './_lib/env.js';
 import { logAudit } from './_lib/audit.js';
 
 /**
@@ -13,6 +13,20 @@ import { logAudit } from './_lib/audit.js';
  * POST {action:'checkout', plan} -> hosted Stripe Checkout URL
  * POST {action:'portal'}        -> Stripe billing portal URL
  */
+/** Base URL for Stripe success/cancel/return links. APP_URL (operator
+ * config) always wins. Host-header-derived origins are only used when the
+ * origin is allowlisted — never reflect an arbitrary Host into payment
+ * redirect URLs. Returns null when neither is available. */
+export function billingBaseUrl(req) {
+  const configured = appUrl();
+  if (configured) return configured;
+  const host = req.headers.host;
+  if (!host) return null;
+  const proto = (req.headers['x-forwarded-proto'] || 'https').split(',')[0].trim() || 'https';
+  const origin = `${proto}://${host}`;
+  return isOriginAllowed(origin) ? origin : null;
+}
+
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;
   try {
@@ -39,7 +53,8 @@ export default async function handler(req, res) {
     if (req.method === 'POST') {
       const ctx = await requireWorkspace(req, { permission: 'billing:manage' });
       const body = await readBody(req);
-      const base = appUrl() || `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host || 'localhost'}`;
+      const base = billingBaseUrl(req);
+      if (!base) throw notConfigured('billing return URL (set APP_URL to your public origin)');
       if (body.action === 'portal') {
         const { data: sub } = await serviceDb().from('subscriptions').select('provider_customer_id').eq('workspace_id', ctx.workspaceId).maybeSingle();
         const session = await createPortalSession({ customerId: sub?.provider_customer_id, returnUrl: `${base}/?view=billing` });

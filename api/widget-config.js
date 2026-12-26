@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { handleCors, sendJson, sendError, readBody } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
 import { appUrl } from './_lib/env.js';
-import { optString, optBool, optEnum, optUuid, stringArray } from './_lib/validate.js';
+import { optString, optBool, optEnum, optUuid, stringArray, httpsUrlOrEmpty } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
 const THEMES = ['auto', 'light', 'dark'];
@@ -41,7 +41,7 @@ export default async function handler(req, res) {
       const bn = optString(body, 'bot_name', { max: 120 }); if (bn !== undefined) payload.bot_name = bn;
       const wm = optString(body, 'welcome_message', { max: 2000 }); if (wm !== undefined) payload.welcome_message = wm;
       const pc = optString(body, 'primary_color', { max: 32 }); if (pc !== undefined) payload.primary_color = pc;
-      const lu = optString(body, 'logo_url', { max: 2000 }); if (lu !== undefined) payload.logo_url = lu;
+      const lu = httpsUrlOrEmpty(body, 'logo_url', { max: 2000 }); if (lu !== undefined) payload.logo_url = lu;
       const th = optEnum(body, 'theme', THEMES); if (th !== undefined) payload.theme = th;
       const sq = stringArray(body, 'suggested_questions', { maxItems: 6, fallback: undefined }); if (sq !== undefined) payload.suggested_questions = sq;
       const ad = stringArray(body, 'allowed_domains', { maxItems: 50, maxLen: 253, fallback: undefined });

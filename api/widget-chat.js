@@ -73,7 +73,8 @@ export default async function handler(req, res) {
         send({ type: 'done', ...result });
       } catch (e) {
         logAiEvent('widget_stream_error', { correlation_id: correlationId || null, workspace_id: widget.workspace_id, category: e?.category || null, detail: e?.detail || e?.message || 'chat failed' });
-        send({ type: 'error', correlation_id: correlationId || null, error: { code: e.code || 'chat_error', category: e?.category || null, message: e?.category ? safeProviderMessage(e) : (e?.message || 'Chat failed') } });
+        // Never stream raw internal/provider error text to visitors.
+        send({ type: 'error', correlation_id: correlationId || null, error: { code: e.code || 'chat_error', category: e?.category || null, message: e?.category ? safeProviderMessage(e) : 'Chat failed' } });
       }
       return res.end();
     }
