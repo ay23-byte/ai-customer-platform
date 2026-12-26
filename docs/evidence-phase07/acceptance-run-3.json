@@ -1,0 +1,58 @@
+{
+  "label": "run-3",
+  "commit_sha": "8bffafcd83c1094e27fac96b72885c1ed4fd6273",
+  "overall_pass": true,
+  "steps": [
+    {
+      "step": "typecheck",
+      "exit_code": 0,
+      "seconds": 6,
+      "pass": true
+    },
+    {
+      "step": "lint-0-errors",
+      "exit_code": 0,
+      "seconds": 12,
+      "pass": true
+    },
+    {
+      "step": "tests",
+      "exit_code": 0,
+      "seconds": 13,
+      "pass": true
+    },
+    {
+      "step": "check-sql",
+      "exit_code": 0,
+      "seconds": 0,
+      "pass": true
+    },
+    {
+      "step": "verify-integrations",
+      "exit_code": 0,
+      "seconds": 0,
+      "pass": true
+    },
+    {
+      "step": "verify-postgres",
+      "exit_code": 0,
+      "seconds": 2,
+      "pass": true
+    },
+    {
+      "step": "eval-mock",
+      "exit_code": 0,
+      "seconds": 1,
+      "pass": true
+    }
+  ],
+  "tests_passed": null,
+  "eval_mock": {
+    "total": 128,
+    "pass": 111,
+    "fail": 17,
+    "gates_pass": true,
+    "dataset_version": "phase04-v1"
+  },
+  "note": "Deterministic local battery (mock inference, disposable Postgres). Hosted/browser/Docker verification tracked separately as BLOCKED where credentials are required."
+}

@@ -53,7 +53,8 @@ for line in pathlib.Path(log_dir, 'results.txt').read_text().splitlines():
 test_log = pathlib.Path(log_dir, 'tests.log')
 counts = {}
 if test_log.exists():
-    m = re.search(r'Tests\s+(\d+) passed', test_log.read_text(errors='ignore'))
+    raw = re.sub(r'\x1b\[[0-9;]*m', '', test_log.read_text(errors='ignore'))
+    m = re.search(r'Tests\s+(\d+) passed', raw)
     counts['tests_passed'] = int(m.group(1)) if m else None
 eval_summary = None
 eval_path = pathlib.Path(log_dir, 'eval.json')
