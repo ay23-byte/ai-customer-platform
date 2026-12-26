@@ -81,3 +81,14 @@ explicit confirm-name guard above passing on a disposable target.**
   missing-config exits verified.
 - Hosted Supabase restore drills remain **[BLOCKED]** pending a staging
   project (credentials unavailable in the authoring sandbox).
+
+## Phase 06 verification
+
+The local harness re-verified the full cycle in Phase 06: **107/107**
+checks including `pg_dump`/restore row-count preservation and tenant
+isolation on the restored database (`scripts/verify-postgres.py`), plus
+`check-sql.py` clean across migrations 0001–0010. Hosted Supabase restore
+drills remain **[BLOCKED]** pending operator staging credentials
+(SEC-27). Data classes needing scheduled purges (audit logs, email
+bodies, delivered-webhook ledgers) are inventoried in
+`docs/DATA_RETENTION_POLICY.md`.

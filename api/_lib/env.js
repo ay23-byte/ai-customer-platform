@@ -21,7 +21,10 @@ export function allowedOrigins() {
   const list = (process.env.APP_ALLOWED_ORIGINS || '')
     .split(',').map((s) => s.trim()).filter(Boolean);
   const url = appUrl();
-  if (url) list.push(new URL(url).origin);
+  // A malformed APP_URL must never crash every CORS check (availability):
+  // ignore it for origin purposes; snippet/checkout callers surface the
+  // misconfiguration where it matters.
+  if (url) { try { list.push(new URL(url).origin); } catch { /* ignore malformed APP_URL */ } }
   if (process.env.NODE_ENV !== 'production') {
     list.push('http://localhost:5173', 'http://127.0.0.1:5173');
   }

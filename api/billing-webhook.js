@@ -1,4 +1,5 @@
-import { sendJson, sendError, readBody } from './_lib/http.js';
+import { sendJson, sendError, readBody, clientIp } from './_lib/http.js';
+import { enforceRateLimit } from './_lib/ratelimit.js';
 import { serviceDb } from './_lib/db.js';
 import { verifyStripeSignature, PLANS } from './_lib/billing.js';
 import { notConfigured } from './_lib/http.js';
@@ -58,6 +59,9 @@ async function upsertInvoice(db, invoice) {
 export default async function handler(req, res) {
   try {
     if (req.method !== 'POST') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'POST only' } });
+    // Bound signature-verification attempts per source IP (Stripe retries
+    // are few and far below this ceiling).
+    await enforceRateLimit(req, res, `stripe-webhook:${clientIp(req)}`, { limit: 300, windowMs: 60_000 });
     const secret = process.env.STRIPE_WEBHOOK_SECRET;
     if (!secret) throw notConfigured('billing webhook (STRIPE_WEBHOOK_SECRET)');
     const raw = await readBody(req, { raw: true, limitBytes: 1_000_000 });

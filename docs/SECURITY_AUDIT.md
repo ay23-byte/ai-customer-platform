@@ -53,3 +53,16 @@ No critical or high-severity code-level findings remain open. The launch
 gate items above (live DB proof, AV, durable rate limiting, CSP) are tracked
 in IMPLEMENTATION_LEDGER / COMMERCIAL_READINESS and must close (or be
 formally risk-accepted) before commercial launch.
+
+## Phase 06 audit (enterprise hardening)
+
+Full-surface defensive audit of Phases 01–05 (06.1): **0 Critical,
+0 High**; 4 Medium (SEC-01..04, all fixed), 2 Low-Medium (fixed), 11 Low
+(9 fixed, 2 accepted with rationale), 3 Info (verified secure / accepted),
+1 BLOCKED external group (SEC-27: hosted/live verification — no sandbox
+credentials, not a code finding). Evidence: findings register + exit
+criteria in `docs/PHASE_06_LEDGER.md`; regression suite
+`tests/security-phase06.test.js` (27 tests, suite total 340/340);
+`scripts/verify-postgres.py` 107/107; SBOM in
+`docs/DEPENDENCY_SECURITY_REPORT.md`. Local exit criteria are met; the
+hosted/live items above remain the launch gate for any commercial claim.

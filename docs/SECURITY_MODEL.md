@@ -119,3 +119,25 @@ marks invoices paid or changes plans from browser input (`410 Gone`).
 ## Incident response
 
 See `docs/INCIDENT_RESPONSE.md`.
+
+## Phase 06 hardening addendum
+
+- **Client-IP trust (SEC-01):** `X-Forwarded-For` is honoured only with
+  `TRUST_PROXY_HEADERS=1`, or on Vercel (last, edge-appended hop). Default
+  is the socket address. This protects rate-limit keys and audit IP hashes.
+- **Error hygiene (SEC-02/08/09):** clients receive generic messages; raw
+  DB/RPC/provider error text is logged server-side only.
+- **Payment redirects (SEC-03):** `APP_URL` wins for Stripe return URLs;
+  Host-derived origins are used only when allowlisted, else a 503 config
+  error instead of a poisonable redirect.
+- **Headers:** static hosts serve CSP (`default-src 'self'`,
+  `frame-ancestors 'none'`) + nosniff + DENY framing; API JSON responses
+  serve nosniff/DENY/no-referrer/no-store (SEC-25).
+- **Encryption at rest:** connector credentials AES-256-GCM (fail-closed),
+  API keys and invite tokens SHA-256 hashed, audit IPs hashed. Key
+  lifecycle and rotation: `docs/SECRET_MANAGEMENT.md`.
+- **Rate limits:** see `docs/API_SECURITY_MATRIX.md` (including the new
+  knowledge-write/reindex and Stripe-webhook IP limits).
+
+Full findings register: `docs/PHASE_06_LEDGER.md`. Threat model:
+`docs/THREAT_MODEL.md`.

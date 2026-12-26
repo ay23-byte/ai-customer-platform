@@ -41,7 +41,11 @@ export async function verifyUser(req) {
 export async function listMemberships(db, userId) {
   const { data, error } = await db
     .from('workspace_members').select('workspace_id, role').eq('user_id', userId);
-  if (error) throw forbidden(`Could not load memberships: ${error.message}`);
+  if (error) {
+    // Generic client message: raw PostgREST error text must not leak.
+    console.error('[auth] membership load failed', error.message);
+    throw forbidden('Could not verify your workspace membership');
+  }
   return data || [];
 }
 

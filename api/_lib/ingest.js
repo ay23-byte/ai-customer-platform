@@ -4,6 +4,7 @@ import { badRequest } from './http.js';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
 export const MAX_URL_BYTES = 2 * 1024 * 1024;
+export const MAX_EXTRACTED_CHARS = 10_000_000;
 const ALLOWED_EXT = ['pdf', 'docx', 'txt', 'md', 'markdown', 'csv'];
 
 export function isPrivateIp(ip) {
@@ -41,13 +42,17 @@ export function validateUrl(raw) {
   if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
     throw badRequest('Local/internal hosts cannot be ingested');
   }
-  if (net.isIP(host) && isPrivateIp(host)) throw badRequest('Private/reserved IP addresses cannot be ingested');
+  // URL.hostname keeps brackets on IPv6 literals ('[::1]'); strip them or
+  // net.isIP() misses the literal entirely.
+  const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+  if (net.isIP(bareHost) && isPrivateIp(bareHost)) throw badRequest('Private/reserved IP addresses cannot be ingested');
   return u;
 }
 
 async function assertHostResolvesPublicly(hostname, lookup = dns.lookup) {
-  if (net.isIP(hostname)) {
-    if (isPrivateIp(hostname)) throw badRequest('Private/reserved IP addresses cannot be ingested');
+  const bare = hostname.startsWith('[') && hostname.endsWith(']') ? hostname.slice(1, -1) : hostname;
+  if (net.isIP(bare)) {
+    if (isPrivateIp(bare)) throw badRequest('Private/reserved IP addresses cannot be ingested');
     return;
   }
   const records = await lookup(hostname, { all: true }).catch(() => { throw badRequest('Could not resolve URL host'); });
@@ -139,6 +144,15 @@ function magic(buffer, ext) {
   return true; // text formats verified by decode below
 }
 
+/** Bound extracted text so a decompression-expanding document (e.g. a
+ * crafted DOCX) cannot push unbounded content into storage/prompts. */
+function capExtracted(text) {
+  if (text.length > MAX_EXTRACTED_CHARS) {
+    throw badRequest(`Extracted text exceeds ${MAX_EXTRACTED_CHARS / 1_000_000} million characters — split the document into smaller files`);
+  }
+  return text;
+}
+
 /** Extract plain text from an uploaded file buffer. Throws HttpError(400)
  * with a user-facing reason on unsupported/corrupt input. Size already
  * enforced by caller; double-checked here. */
@@ -156,7 +170,7 @@ export async function extractFileText(filename, buffer) {
     } catch { throw badRequest('Could not extract text from this PDF — the file may be corrupt or encrypted'); }
     if (!parsed.text?.trim()) throw badRequest('No extractable text found in PDF (scanned PDFs need OCR)');
     return {
-      text: parsed.text, type: 'document',
+      text: capExtracted(parsed.text), type: 'document',
       meta: { pages: parsed.numpages ?? null, pdf_title: parsed.info?.Title || null, pdf_author: parsed.info?.Author || null },
     };
   }
@@ -174,13 +188,13 @@ export async function extractFileText(filename, buffer) {
         html = raw.value || '';
       }
     } catch { throw badRequest('Could not extract text from this DOCX — the file may be corrupt'); }
-    const text = htmlToText(html);
+    const text = capExtracted(htmlToText(html));
     if (!text.trim()) throw badRequest('No extractable text found in DOCX');
     return { text, type: 'document', meta: { warnings } };
   }
   const text = buffer.toString('utf8');
   if (text.includes('\u0000')) throw badRequest('File appears to be binary, not text');
-  return { text: ext === 'csv' ? csvToText(text) : text, type: ext === 'csv' ? 'document' : 'document' };
+  return { text: capExtracted(ext === 'csv' ? csvToText(text) : text), type: 'document' };
 }
 
 /** Read a response body with a hard byte cap enforced DURING streaming
@@ -209,14 +223,14 @@ async function readBodyCapped(res, capBytes) {
 
 /** Fetch a public web page as text: SSRF-guarded, size/time capped,
  * redirects re-validated, robots.txt honoured (best effort). */
-export async function fetchUrlText(rawUrl, { timeoutMs = 10000, fetchImpl = fetch, lookup = dns.lookup } = {}) {
+export async function fetchUrlText(rawUrl, { timeoutMs = 10000, robotsTimeoutMs = 5000, fetchImpl = fetch, lookup = dns.lookup } = {}) {
   let current = validateUrl(rawUrl);
   let robotsChecked = false;
   for (let hop = 0; hop <= 3; hop++) {
     await assertHostResolvesPublicly(current.hostname, lookup);
     if (!robotsChecked) {
       robotsChecked = true;
-      const disallowed = await robotsDisallows(current, fetchImpl).catch(() => false);
+      const disallowed = await robotsDisallows(current, fetchImpl, robotsTimeoutMs).catch(() => false);
       if (disallowed) throw badRequest('The site\'s robots.txt disallows crawling this URL');
     }
     const ctrl = new AbortController();
@@ -229,7 +243,8 @@ export async function fetchUrlText(rawUrl, { timeoutMs = 10000, fetchImpl = fetc
       });
     } catch (e) {
       clearTimeout(t);
-      throw badRequest(`Could not fetch URL: ${e.name === 'AbortError' ? 'timed out' : e.message}`);
+      // Generic text: upstream/network error details must not leak to clients.
+      throw badRequest(e.name === 'AbortError' ? 'Could not fetch URL: timed out' : 'Could not fetch URL (network error)');
     }
     clearTimeout(t);
     if (res.status >= 300 && res.status < 400 && res.headers.get('location')) {
@@ -248,8 +263,15 @@ export async function fetchUrlText(rawUrl, { timeoutMs = 10000, fetchImpl = fetc
   throw badRequest('Too many redirects');
 }
 
-async function robotsDisallows(url, fetchImpl) {
-  const res = await fetchImpl(new URL('/robots.txt', url).toString(), { headers: { 'User-Agent': 'ResolveAI-KnowledgeIngestion/1.0' } });
+async function robotsDisallows(url, fetchImpl, timeoutMs = 5000) {
+  // robots.txt comes from the same untrusted host: time-box it and never
+  // follow redirects (a redirect could bounce the fetch to an internal host).
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetchImpl(new URL('/robots.txt', url).toString(), { headers: { 'User-Agent': 'ResolveAI-KnowledgeIngestion/1.0' }, redirect: 'error', signal: ctrl.signal });
+  } catch { return false; } finally { clearTimeout(t); }
   if (!res.ok) return false;
   const txt = await res.text();
   let applies = false; const rules = [];

@@ -59,7 +59,9 @@ async function handleApi(req, res, name) {
 
 function serveStatic(req, res, pathname) {
   let file = path.normalize(path.join(distDir, pathname));
-  if (!file.startsWith(distDir)) { res.statusCode = 403; return res.end('Forbidden'); }
+  // Separator-aware check: a bare startsWith(distDir) would also match a
+  // sibling like "<distDir>-evil" after ../ traversal.
+  if (!(file === distDir || file.startsWith(distDir + path.sep))) { res.statusCode = 403; return res.end('Forbidden'); }
   let st = null;
   try { st = statSync(file); } catch { /* fall through to SPA fallback */ }
   if (!st || !st.isFile()) {

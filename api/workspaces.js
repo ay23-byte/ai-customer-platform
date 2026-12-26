@@ -111,7 +111,11 @@ async function acceptInvite(req, res) {
   const body = await readBody(req);
   const token = reqString(body, 'token', { max: 200 });
   const { data, error } = await db.rpc('accept_workspace_invite', { p_token_hash: sha256(token) });
-  if (error) throw badRequest(error.message || 'Invalid invite');
+  if (error) {
+    // Generic client text (no raw RPC/Postgres leakage); detailed reason server-side.
+    console.error('[workspaces] accept invite failed', error.message);
+    throw badRequest(/expired/i.test(error.message || '') ? 'This invite has expired — ask for a new one' : 'Invalid or already-used invite');
+  }
   await logAudit(req, { workspaceId: data?.workspace_id, actorId: user.id, action: 'member.joined_via_invite', targetType: 'workspace', targetId: data?.workspace_id });
   sendJson(res, 200, data);
 }
@@ -194,7 +198,10 @@ async function transferOwnership(req, res) {
   const { data, error } = await ctx.db.rpc('transfer_workspace_ownership', {
     p_workspace_id: ctx.workspaceId, p_new_owner_id: targetUserId,
   });
-  if (error) throw badRequest(error.message || 'Ownership transfer failed');
+  if (error) {
+    console.error('[workspaces] ownership transfer failed', error.message);
+    throw badRequest('Ownership transfer failed — the target must be a workspace member and you must be the owner');
+  }
   sendJson(res, 200, data);
 }
 
@@ -203,7 +210,10 @@ async function transferOwnership(req, res) {
 async function leaveWorkspace(req, res) {
   const ctx = await requireWorkspace(req);
   const { error } = await ctx.db.rpc('leave_workspace', { p_workspace_id: ctx.workspaceId });
-  if (error) throw badRequest(error.message || 'Could not leave workspace');
+  if (error) {
+    console.error('[workspaces] leave failed', error.message);
+    throw badRequest(/last owner/i.test(error.message || '') ? 'You are the last owner — transfer ownership or delete the workspace before leaving' : 'Could not leave workspace');
+  }
   sendJson(res, 200, { left: true });
 }
 

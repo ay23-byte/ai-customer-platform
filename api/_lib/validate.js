@@ -52,6 +52,17 @@ export function optUuid(body, field, fallback = null) {
   if (!isUuid(v)) throw badRequest(`${field} must be a valid id`, { field });
   return v;
 }
+/** Accepts '' (clear) or a bare https:// URL with no whitespace, quotes or
+ * angle brackets (safe to store and later render as an img/anchor src). */
+export function httpsUrlOrEmpty(body, field, { max = 2048 } = {}) {
+  const v = optString(body, field, { max });
+  if (v === undefined) return undefined;
+  if (v === '') return '';
+  if (!v.startsWith('https://') || /[\s<>"'`\\]/.test(v)) {
+    throw badRequest(`${field} must be an https URL (or empty to clear)`, { field });
+  }
+  return v;
+}
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export function reqEmail(body, field = 'email') {
   const v = reqString(body, field, { max: 254 });

@@ -38,9 +38,9 @@ export async function enforceRateLimit(req, res, key, { limit = 60, windowMs = 6
     }
   }
   r ??= rateLimit(key, { limit, windowMs });
-  res.setHeader('X-RateLimit-Limit', String(limit));
-  res.setHeader('X-RateLimit-Remaining', String(r.remaining));
-  res.setHeader('X-RateLimit-Reset', String(Math.ceil(r.resetAt / 1000)));
+  res.setHeader?.('X-RateLimit-Limit', String(limit));
+  res.setHeader?.('X-RateLimit-Remaining', String(r.remaining));
+  res.setHeader?.('X-RateLimit-Reset', String(Math.ceil(r.resetAt / 1000)));
   if (!r.allowed) {
     throw new HttpError(429, 'rate_limited', 'Too many requests — slow down and retry shortly');
   }
