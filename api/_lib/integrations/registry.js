@@ -28,6 +28,7 @@ export function defineConnector(def) {
     applyItem: def.applyItem || null,              // async ({...item}) -> 'created'|'updated'|'deleted'|'skipped'
     handleIncoming: def.handleIncoming || null,    // async ({...}) -> normalized events[]
     verifyIncoming: def.verifyIncoming || null,    // ({ req, rawBody, connection, credentials }) -> bool
+    verifySetup: def.verifySetup || null,          // ({ query, credentials }) -> challenge string | null (hub handshakes)
     notify: def.notify || null,                    // async ({...}) -> { ok, detail? }
   };
   registry.set(connector.type, connector);

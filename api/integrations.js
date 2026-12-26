@@ -358,6 +358,31 @@ export default async function handler(req, res) {
         return sendJson(res, 200, { disconnected: true, connector: connectorType });
       }
 
+      if (body.action === 'send_notification') {
+        const connectorType = reqString(body, 'connector', { max: 60 });
+        const connector = getConnector(connectorType);
+        if (!connector || typeof connector.notify !== 'function') throw badRequest(`Connector ${connectorType} has no notification support`);
+        const { data: conn } = await db.from('integration_connections').select('*')
+          .eq('workspace_id', ws).eq('connector', connectorType).maybeSingle();
+        if (!conn) throw notFound('Connection not configured');
+        let credentials = null;
+        if (conn.credentials_encrypted) {
+          try { credentials = JSON.parse(decryptSecret(conn.credentials_encrypted)); } catch { credentials = null; }
+        }
+        const result = await connector.notify({
+          db, workspaceId: ws, connection: conn, credentials, fetchImpl: fetch,
+          text: body.text ? String(body.text) : undefined,
+          channel: body.channel ? String(body.channel) : undefined,
+          to: body.to ? String(body.to) : undefined,
+          template: body.template ? String(body.template) : undefined,
+          vars: body.vars && typeof body.vars === 'object' ? body.vars : {},
+          dedupeKey: body.dedupe_key ? String(body.dedupe_key) : undefined,
+          optedIn: body.opted_in === true,
+        });
+        await logAudit(req, { workspaceId: ws, actorId: ctx.user.id, action: result.ok ? 'connection.notified' : 'connection.notify_failed', targetType: 'integration_connection', targetId: conn.id, metadata: { connector: connectorType } });
+        return sendJson(res, 200, { ok: result.ok === true, detail: result.detail || null, status: result.status || null, transport: result.transport || null });
+      }
+
       if (body.action === 'test_email') {
         const to = reqString(body, 'to', { max: 254 });
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) throw badRequest('to must be a valid email address');

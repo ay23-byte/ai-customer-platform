@@ -43,6 +43,12 @@ class Builder {
     return this;
   }
   insert(row) { this.op = 'insert'; this.payload = Array.isArray(row) ? row : [row]; return this; }
+  upsert(rows, opts = {}) {
+    this.op = 'upsert';
+    this.payload = Array.isArray(rows) ? rows : [rows];
+    this.onConflict = String(opts.onConflict || '').split(',').map((s) => s.trim()).filter(Boolean);
+    return this;
+  }
   update(patch) { this.op = 'update'; this.payload = patch; return this; }
   delete() { this.op = 'delete'; return this; }
   eq(col, val) { this.filters.push((r) => resolvePath(r, col) === val); return this; }
@@ -101,6 +107,22 @@ class Builder {
         inserted.push({ ...full });
       }
       return { data: this.returning ? inserted : null, error: null, count: inserted.length };
+    }
+    if (this.op === 'upsert') {
+      const keys = this.onConflict && this.onConflict.length ? this.onConflict : ['id'];
+      const out = [];
+      for (const row of this.payload) {
+        const clashIdx = all.findIndex((r) => keys.every((k) => r[k] === row[k] && row[k] !== undefined));
+        if (clashIdx >= 0) {
+          Object.assign(all[clashIdx], row);
+          out.push({ ...all[clashIdx] });
+        } else {
+          const full = { id: row.id || `row-${++counter}`, created_at: row.created_at || new Date().toISOString(), ...row };
+          all.push(full);
+          out.push({ ...full });
+        }
+      }
+      return { data: this.returning ? out : null, error: null, count: out.length };
     }
     if (this.op === 'update') {
       const matched = this._rows();

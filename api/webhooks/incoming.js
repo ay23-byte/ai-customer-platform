@@ -31,7 +31,7 @@ function routingOf(req) {
 export default async function handler(req, res) {
   if (handleCors(req, res, { methods: 'POST, OPTIONS' })) return;
   try {
-    if (req.method !== 'POST') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'POST only' } });
+    if (req.method !== 'POST' && req.method !== 'GET') return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'POST or GET only' } });
     const { connector: connectorType, workspaceId } = routingOf(req);
     if (!connectorType) throw badRequest('connector query parameter required');
     if (!isUuid(workspaceId)) throw badRequest('workspace_id (uuid) query parameter required');
@@ -51,6 +51,17 @@ export default async function handler(req, res) {
     if (connection.credentials_encrypted) {
       try { credentials = JSON.parse(decryptSecret(connection.credentials_encrypted)); }
       catch { credentials = null; }
+    }
+
+    // Provider setup handshake (e.g. WhatsApp hub.challenge over GET).
+    if (req.method === 'GET') {
+      const challenge = connector.verifySetup
+        ? await connector.verifySetup({ query: new URL(req.url || '/', 'http://internal').searchParams, connection, credentials })
+        : null;
+      if (challenge === null || challenge === undefined) throw unauthorized('Webhook setup verification failed');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.statusCode = 200;
+      return res.end(String(challenge));
     }
 
     const raw = await readBody(req, { raw: true, limitBytes: 512_000 });
