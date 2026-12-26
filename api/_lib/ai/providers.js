@@ -1,4 +1,4 @@
-import { providerConfig, configuredProviders, parseProviderChain } from '../env.js';
+﻿import { providerConfig, configuredProviders, parseProviderChain } from '../env.js';
 import { notConfigured } from '../http.js';
 
 export class ProviderError extends Error {
@@ -211,12 +211,12 @@ export async function embed({ provider, model, texts, timeoutMs = 30000, fetchIm
   if (!texts?.length) return [];
   const conf = providerConfig(provider, { model });
   if (!conf || !conf.apiKey) throw notConfigured(`AI provider '${provider || 'openai'}' (embeddings)`);
-  if (conf.name === 'anthropic') throw new ProviderError('anthropic', 'Anthropic does not offer an embeddings API — use keyword retrieval or another embedding provider', 501);
+  if (conf.name === 'anthropic') throw new ProviderError('anthropic', 'Anthropic does not offer an embeddings API â€” use keyword retrieval or another embedding provider', 501);
   if (conf.name === 'gemini') {
     const res = await fetchWithRetry(`${conf.baseUrl}/models/${conf.embeddingModel}:batchEmbedContents`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': conf.apiKey },
-      body: JSON.stringify({ requests: texts.map((text) => ({ model: `models/${conf.embeddingModel}`, content: { parts: [{ text }] } })) }),
+      body: JSON.stringify({ requests: texts.map((text) => ({ model: `models/${conf.embeddingModel}`, content: { parts: [{ text }] }, outputDimensionality: EMBEDDING_DIM })) }),
     }, { timeoutMs, provider: 'gemini', fetchImpl });
     if (!res.ok) throw new ProviderError('gemini', `Provider responded ${res.status}`, res.status);
     const j = await res.json();
@@ -255,3 +255,4 @@ export async function chatWithFallback({ agent, messages, temperature, maxTokens
   }
   throw lastErr || notConfigured('AI provider');
 }
+

@@ -91,12 +91,51 @@ export async function runChatTurn(opts) {
     conv = data;
   }
 
-  const persistMessages = async (answer, meta) => {
-    await db.from('messages').insert([
-      { workspace_id: workspace.id, conversation_id: conv.id, sender: 'customer', content: question, metadata: injection.flagged ? { injection_screen: injection } : {} },
-      { workspace_id: workspace.id, conversation_id: conv.id, sender: 'ai', content: answer, ...meta },
-    ]).then(({ error }) => { if (error) console.warn('[chat] message persist failed', error.message); });
-  };
+  const persistMessages = async (answer, meta = {}) => {
+  const rawScore = meta.groundedness;
+
+  const score =
+    typeof rawScore === 'object' && rawScore !== null
+      ? rawScore.score
+      : rawScore;
+
+  const normalizedScore =
+    typeof score === 'number' && Number.isFinite(score)
+      ? score
+      : null;
+
+  const { error } = await db.from('messages').insert([
+    {
+      workspace_id: workspace.id,
+      conversation_id: conv.id,
+      sender: 'customer',
+      content: question,
+      confidence: null,
+      groundedness: null,
+      citations: [],
+      metadata: injection.flagged
+        ? { injection_screen: injection }
+        : {},
+    },
+    {
+      ...meta,
+      workspace_id: workspace.id,
+      conversation_id: conv.id,
+      sender: 'ai',
+      content: answer,
+      groundedness: normalizedScore,
+      citations: Array.isArray(meta.citations)
+        ? meta.citations
+        : [],
+      metadata: meta.metadata ?? {},
+    },
+  ]);
+
+  if (error) {
+    console.error('[chat] message persist failed', error.message);
+    throw error;
+  }
+};
 
   const escalate = async (reason, answerText, extra = {}) => {
     const answer = `${answerText || fallbackMessage} I've opened a ticket for our support team with this conversation — you won't need to repeat yourself.`;
