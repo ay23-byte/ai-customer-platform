@@ -29,7 +29,7 @@ BLOCKED, never rounded up.
 |---|---|---|
 | Core functionality works | `docs/END_TO_END_ACCEPTANCE_REPORT.md`, lifecycle suite | pass (all legs) |
 | DB schema/RLS/RPCs correct on real PostgreSQL 16.2 + pgvector 0.8.0 | `scripts/verify-postgres.py` (CI `postgres-verify` job) | 116/116 |
-| Test suite health + coverage | `docs/MASTER_TEST_REPORT.md` | 388/388; 85.07% statements (`api/_lib`) |
+| Test suite health + coverage | `docs/MASTER_TEST_REPORT.md` | 401/401 local refresh; historical 85.07% statements (`api/_lib`) |
 | AI pipeline behaviour (mock) | `evals/results/mock-phase07.json` | 111/128, gates pass — **mock only** |
 | Security posture | `docs/SECURITY_AUDIT.md`, `docs/PHASE_06_LEDGER.md`, `docs/THREAT_MODEL.md`, `docs/API_SECURITY_MATRIX.md`, `docs/TENANT_ISOLATION_REPORT.md` | 0 Critical/High (Phase 06); regression green |
 | Performance/load (local overhead) | `docs/PERFORMANCE_REPORT.md`, `docs/LOAD_TEST_REPORT.md`, `docs/evidence-phase07/*.json` | loopback only — see caveats |

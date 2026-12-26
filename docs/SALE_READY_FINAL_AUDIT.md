@@ -24,24 +24,25 @@ statement of commercial ownership.
 - Release isolation regression: both archive formats passed, including
   checksum verification, committed documentation, and rejection of a tracked
   environment file.
-- 398 baseline application tests passed (36 files); the three new preview
-  regressions passed independently. A subsequent full run hit an existing
-  Inbox jsdom timeout under concurrent workers; worker count is now bounded
-  to reduce resource contention. See final PR verification for the rerun.
+- 401/401 application tests passed (37 files), including three preview
+  regressions, after bounding workers and scoping slow Inbox jsdom queries
+  to the reply form. Production build passed; lint 0 errors (186 warnings).
 - Database runtime: previous main CI/evidence remains authoritative
   (116 recorded checks after 0012). The current local re-run could not
   start pgserver because AF_UNIX sockets are blocked by the environment.
+  The first PR CI run 51943572535 independently passed all 116 checks.
 - Browser: current local execution blocked by missing Chromium binary and
-  download ECONNRESET. Newly added browser CI job is not yet verified.
-- Docker: no Docker binary available locally. Newly added image CI job is
-  not yet verified.
+  download ECONNRESET. The first PR CI run 51943572535 passed the Chromium smoke at 390, 768
+  and 1440 px with screenshots, no API requests/overflow and auth gate intact.
+- Docker: no Docker binary available locally. The first PR CI run 51943572535 passed Docker build and health/SPA smoke.
 - No live customer data, accounts, payments or external service
   credentials were accessed or configured during this review.
 
 ## Remaining acceptance gates
 
-1. Pass the new PR's application, PostgreSQL, archive, browser-preview and
-   Docker CI jobs; review the generated screenshots.
+1. Require all checks green on the final PR head; review the generated
+   screenshots (the first PR run has already passed its Linux, PostgreSQL,
+   preview and Docker checks).
 2. Authorized operator: verify deployment, authentication, cross-workspace
    access denial, knowledge ingestion, actual cited answer, escalation,
    ticket lifecycle and widget on disposable staging. Live AI quality and

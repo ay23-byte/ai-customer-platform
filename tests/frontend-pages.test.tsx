@@ -8,7 +8,7 @@
  * validation (title required, conversation UUID format).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 const sendShouldFail = { value: true };
@@ -47,9 +47,12 @@ describe('Inbox reply flow (03.5)', () => {
     expect((await screen.findAllByText('Where is my order?')).length).toBeGreaterThan(0);
     const box = (await screen.findAllByLabelText('Reply to customer'))[0] as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: 'Your order ships tomorrow.' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Send' })[0]);
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Your draft is preserved');
+    // Limit accessibility-tree lookup to the reply form (jsdom can
+    // be slow traversing the whole Inbox with its responsive duplicate pane).
+    const form = box.closest('form')!;
+    fireEvent.click(within(form).getByRole('button', { name: 'Send' }));
+    const error = await screen.findByText(/Your draft is preserved/);
+    expect(error.closest('[role=alert]')).not.toBeNull();
     expect((box as HTMLTextAreaElement).value).toBe('Your order ships tomorrow.');
   });
 
@@ -59,7 +62,10 @@ describe('Inbox reply flow (03.5)', () => {
     expect((await screen.findAllByText('Where is my order?')).length).toBeGreaterThan(0);
     const box = (await screen.findAllByLabelText('Reply to customer'))[0] as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: 'All sorted — thank you.' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Send' })[0]);
+    // Limit accessibility-tree lookup to the reply form (jsdom can
+    // be slow traversing the whole Inbox with its responsive duplicate pane).
+    const form = box.closest('form')!;
+    fireEvent.click(within(form).getByRole('button', { name: 'Send' }));
     await waitFor(() => expect((box as HTMLTextAreaElement).value).toBe(''));
     expect(screen.queryByRole('alert')).toBeNull();
   });
