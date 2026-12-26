@@ -60,18 +60,12 @@ grant usage on schema public to authenticated, anon, service_role;
 
 
 def grant_supabase_defaults(cur):
+    # Harness stand-in for Supabase's creation-time default privileges.
+    # Called BEFORE each migration file (see apply_migrations), never after
+    # the final file, so in-migration REVOKEs (0005, 0006) are not undone.
     cur.execute("grant all on all tables in schema public to authenticated, anon")
     cur.execute("grant all on all sequences in schema public to authenticated, anon")
     cur.execute("grant all on all functions in schema public to authenticated, anon")
-    # 0005 deliberately revokes consume_rate_limit from clients; the blanket
-    # grant above (a harness stand-in for Supabase defaults) must not undo it.
-    cur.execute("""
-      do $$ begin
-        if to_regprocedure('public.consume_rate_limit(text,int,int)') is not null then
-          revoke all on function public.consume_rate_limit(text,int,int) from anon, authenticated;
-        end if;
-      end $$;
-    """)
     cur.execute("grant all on all tables in schema public to service_role")
 
 
@@ -100,9 +94,15 @@ def apply_sql_file(cur, path):
     cur.execute(sql)
 
 
-def apply_migrations(cur):
+def apply_migrations(cur, simulate_supabase_defaults=False):
+    # Supabase platform default privileges apply when an object is CREATED,
+    # i.e. before any REVOKE later in migration order. Simulate faithfully:
+    # grant defaults on already-existing objects BEFORE each file runs, so
+    # deliberate revokes (0005 rate-limit RPC, 0006 least-privilege) win.
     migs = sorted((ROOT / "supabase/migrations").glob("*.sql"))
     for m in migs:
+        if simulate_supabase_defaults:
+            grant_supabase_defaults(cur)
         apply_sql_file(cur, m)
     return [m.name for m in migs]
 
@@ -146,9 +146,8 @@ def main():
             # ---------- FRESH INSTALL ----------
             cur.execute(STUB_PGCRYPTO)
             cur.execute(STUB_AUTH)
-            names = apply_migrations(cur)
+            names = apply_migrations(cur, simulate_supabase_defaults=True)
             print(f"applied migrations: {names}")
-            grant_supabase_defaults(cur)
             cur.execute("select count(*) from information_schema.tables where table_schema='public'")
             check("fresh install creates schema", cur.fetchone()[0] >= 20, f"tables={cur.fetchone()}")
             cur.execute("select count(*) from pg_policies where schemaname='public'")
@@ -322,14 +321,66 @@ def main():
             cur.execute("select allowed from public.consume_rate_limit('harness-other', 60, 3)")
             check("rate-limit keys are independent", cur.fetchone()[0] is True)
             as_user(cur, C)
-            cur.execute("select count(*) from public.rate_limit_windows")
-            check("clients cannot read rate-limit counters (RLS)", cur.fetchone()[0] == 0)
+            try:
+                cur.execute("select count(*) from public.rate_limit_windows")
+                rl_visible = cur.fetchone()[0]
+            except Exception:
+                rl_visible = 0  # 0006: no table privilege at all — equally denied
+            check("clients cannot read rate-limit counters (RLS/privilege)", rl_visible == 0)
             blocked = False
             try:
                 cur.execute("select public.consume_rate_limit('harness-key', 60, 3)")
             except Exception:
                 blocked = True
             check("clients cannot call rate-limit RPC (revoked)", blocked)
+            as_superuser(cur)
+
+            # ---------- LEAST-PRIVILEGE GRANTS (0006) ----------
+            # information_schema assertions (role-agnostic, run as superuser)
+            as_superuser(cur)
+            cur.execute("""
+              select count(*) from information_schema.table_privileges
+              where table_schema='public' and grantee='anon' and privilege_type in ('SELECT','INSERT','UPDATE','DELETE')
+            """)
+            check("0006: anon has no table privileges", cur.fetchone()[0] == 0)
+            cur.execute("""
+              select count(*) from information_schema.table_privileges
+              where table_schema='public' and grantee='authenticated'
+                and table_name <> 'rate_limit_windows'
+                and privilege_type in ('SELECT','INSERT','UPDATE','DELETE')
+            """)
+            auth_grants = cur.fetchone()[0]
+            check("0006: authenticated granted on all app tables (20 tables x 4 ops)", auth_grants >= 80, f"grants={auth_grants}")
+            cur.execute("""
+              select count(*) from information_schema.table_privileges
+              where table_schema='public' and grantee='authenticated' and table_name='rate_limit_windows'
+            """)
+            check("0006: authenticated has nothing on rate_limit_windows", cur.fetchone()[0] == 0)
+            cur.execute("""
+              select has_function_privilege('anon','public.create_workspace(text)','execute'),
+                     has_function_privilege('authenticated','public.create_workspace(text)','execute'),
+                     has_function_privilege('authenticated','public.consume_rate_limit(text,int,int)','execute'),
+                     has_function_privilege('service_role','public.consume_rate_limit(text,int,int)','execute'),
+                     has_function_privilege('authenticated','public.touch_updated_at()','execute'),
+                     has_function_privilege('authenticated','public.match_knowledge_chunks(uuid,vector,text,int)','execute')
+            """)
+            a,b,c,d,e,f = cur.fetchone()
+            check("0006: anon cannot execute create_workspace", a is False)
+            check("0006: authenticated can execute create_workspace", b is True)
+            check("0006: authenticated cannot execute consume_rate_limit", c is False)
+            check("0006: service_role can execute consume_rate_limit", d is True)
+            check("0006: authenticated cannot execute trigger function directly", e is False)
+            check("0006: authenticated can execute match_knowledge_chunks", f is True)
+            # behavioral: anon role is denied at the privilege layer
+            cur.execute("set role anon")
+            denied = False
+            try:
+                cur.execute("select count(*) from public.messages")
+            except Exception:
+                denied = True
+            finally:
+                cur.execute("reset role")
+            check("0006: anon SELECT on messages denied (permission)", denied)
             as_superuser(cur)
 
             # ---------- LEGACY UPGRADE (serial -> uuid + migrations) ----------
