@@ -34,6 +34,7 @@ export default function Auth() {
           <div className="flex items-center gap-3"><div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 grid place-items-center"><MessageSquare size={20} /></div><div className="font-display font-bold text-xl">ResolveAI</div></div>
           <div className="mt-6 flex gap-2 text-amber-300 text-sm font-semibold"><AlertTriangle size={18} /> Authentication is not configured</div>
           <p className="text-white/60 text-sm mt-3 leading-relaxed">This deployment has no <code className="text-white/80">VITE_SUPABASE_URL</code> / <code className="text-white/80">VITE_SUPABASE_ANON_KEY</code>, so sign-in is disabled rather than faked. Create a Supabase project, apply <code className="text-white/80">supabase/migrations/</code>, set the variables from <code className="text-white/80">.env.example</code>, and reload. See <code className="text-white/80">docs/DEPLOYMENT_GUIDE.md</code>.</p>
+          <a href="?preview=demo" className="inline-block mt-6 text-sm font-semibold text-violet-300 hover:underline">Explore sample workspace</a>
         </div>
       </div>
     );
@@ -96,6 +97,7 @@ export default function Auth() {
               </div>
             </>
           )}
+          {mode === 'login' && <a href="?preview=demo" className="inline-block mt-6 text-sm font-semibold text-violet-300 hover:underline">Explore sample workspace</a>}
           {mode === 'signup' && <p className="text-sm text-white/50 mt-4">Already have an account? <button className="text-violet-300 hover:underline font-semibold" onClick={() => setMode('login')}>Sign in</button></p>}
           {mode === 'reset' && <p className="text-sm text-white/50 mt-4"><button className="text-violet-300 hover:underline font-semibold" onClick={() => setMode('login')}>Back to sign in</button></p>}
         </div>

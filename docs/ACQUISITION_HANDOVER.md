@@ -10,9 +10,9 @@ Nothing in Phase 08 creates accounts, listings, payments or transfers.
 
 | # | Deliverable | Form in this package |
 |---|---|---|
-| 1 | Original source code (app, API, workers, widget, marketing site) | Repo + `ResolveAI-v1.0.0` archive (checksum in `docs/marketplace/PACKAGE_MANIFEST.md`) |
+| 1 | Original source code (app, API, workers, widget, marketing site) | Repo + `ResolveAI-v1.0.0` archive (checksum in `dist-buyer/PACKAGE_MANIFEST.md`) |
 | 2 | Repository history | As agreed (git history travels with the repo if transferred; otherwise the archive is the record) |
-| 3 | Database migrations + demo seed | `supabase/migrations/` 0001–0011, `supabase/demo/` |
+| 3 | Database migrations + demo seed | `supabase/migrations/` 0001–0012, `supabase/demo/` |
 | 4 | Documentation set | `docs/` (spec, manuals, handover, API, TDD, ledgers) |
 | 5 | Automated tests + CI | `tests/`, `e2e/`, `.github/workflows/` |
 | 6 | Deployment assets | Dockerfile, compose, `vercel.json`, install/backup scripts |

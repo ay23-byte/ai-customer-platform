@@ -12,7 +12,7 @@ test/check counts, stated with their scope.
 | Product functionality (core loop: knowledge → cited answer → escalation → ticket → resolve) | COMPLETE AND VERIFIED | Lifecycle E2E (all legs), handler suites, PG-backed rehearsals |
 | Frontend quality | COMPLETE BUT EXTERNALLY UNVERIFIED | jsdom suites + clean build verified; real-browser/responsive/a11y-browser runs BLOCKED (no browser in sandbox) |
 | Backend quality | COMPLETE AND VERIFIED | 388 tests, 85.07% stmt coverage on `api/_lib`, lint 0 errors, typecheck clean |
-| Database reliability | COMPLETE AND VERIFIED | 107/107 on real PostgreSQL 16.2 + pgvector 0.8.0; migrations 0001–0011; backup/restore rehearsal 12/12 |
+| Database reliability | COMPLETE AND VERIFIED | 116/116 recorded on real PostgreSQL 16.2 + pgvector 0.8.0; migrations 0001–0012; backup/restore rehearsal 12/12 |
 | Authentication | PARTIAL | Logic/RBAC verified against mocked boundary + RLS probes; hosted Supabase email flows EXTERNALLY UNVERIFIED (no project) |
 | AI architecture | COMPLETE BUT EXTERNALLY UNVERIFIED | Pipeline/provider abstraction/mock-eval verified (111/128 mock gates); live model quality unverified (no keys) |
 | Integration completeness | PARTIAL | 8 connectors implemented + contract-tested vs mocks; live stores/channels unverified; widget embed verified at handler level |
@@ -68,3 +68,8 @@ Evidence: `scripts/verify-postgres.py` now **116/116** (was 107) — matrix
 holds on a defaults-off fresh install; a deliberately damaged pre-0012
 hosted schema is restored by 0012 and re-application is idempotent.
 Typecheck/lint/audit clean; 388/388 tests preserved; build ok.
+
+## Subsequent release engineering refresh
+
+See `docs/SALE_READY_FINAL_AUDIT.md` for the committed-archive hardening,
+credential-free preview, CI additions and fresh verification boundaries.

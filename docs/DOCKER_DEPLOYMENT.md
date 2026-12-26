@@ -11,8 +11,10 @@ operator with Docker. No Docker result is claimed below.
   `HEALTHCHECK` on `/api/health`, `CMD node scripts/server.mjs`).
   Runtime stage copies `dist/`, `api/`, `scripts/server.mjs` +
   `scripts/env-file.mjs` (Phase 07 fix P07-D11: server imports env-file).
-  `.dockerignore` excludes `.env*` (except example), `node_modules`, `dist`,
-  `.git`, reports, tarballs.
+  `.dockerignore` allowlists only the required build/runtime files and
+  excludes known private artifacts. Compose passes the two browser-safe
+  VITE_SUPABASE values as build arguments; server secrets remain runtime-only.
+  Rebuild after changing either public browser value.
 - `docker-compose.yml` — `app` service (8080, `.env` file, restart policy)
   + optional `localdb` profile (`pgvector/pgvector:pg16`) for migration
   rehearsal only. The app talks to Supabase (PostgREST/Auth) via env vars;
@@ -29,7 +31,7 @@ npm run check:env      # mandatory vars must be real (not placeholders)
 docker compose build
 docker compose up -d
 curl -s http://localhost:8080/api/health
-# expect: version 1.0.0-rc.1, database_configured true, database_reachable true
+# expect: version 1.0.0, database_configured true, database_reachable true
 
 # 3. Graceful shutdown check (server.mjs drains on SIGTERM)
 docker compose stop    # watch logs for "[server] SIGTERM received, draining…"

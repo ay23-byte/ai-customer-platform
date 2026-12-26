@@ -1,13 +1,13 @@
 # ResolveAI — Database Schema
 
 Postgres (Supabase) with `pgcrypto` + `pgvector`. Migrations in
-`supabase/migrations/` apply in filename order (`0001` → `0006`) and are
-idempotent (`IF NOT EXISTS` / `ADD COLUMN IF NOT EXISTS`) so they can run over
-the legacy prototype database as well as a clean project.
+`supabase/migrations/` apply in filename order (`0001` → `0012`) on fresh projects. Existing installations must apply only
+pending migrations in order. Do not replay historical grants against newer RPC
+signatures; see the hosted upgrade section in DEPLOYMENT_GUIDE.
 
 > Verification status: all migration files pass PostgreSQL grammar
 > parsing (pglast, also enforced in CI). > **`scripts/verify-postgres.py` executes all migrations on real PostgreSQL
-> 16 + pgvector: 49/49 checks** (fresh install, legacy upgrade, RLS
+> 16 + pgvector: 116/116 checks recorded after migration 0012** (fresh install, legacy upgrade, RLS
 > isolation, rate limits, 0006 grants, dump/restore). Hosted-project
 > execution (`supabase db push` + `supabase/tests/rls_isolation.sql`)
 > remains the buyer's staging step. See IMPLEMENTATION_LEDGER / PHASE_01_LEDGER.

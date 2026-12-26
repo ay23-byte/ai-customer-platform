@@ -35,7 +35,7 @@ const statusChip: Record<string, string> = {
   open: 'bg-amber-50 text-amber-700 ring-amber-200',
 };
 
-export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
+export default function DemoWorkspace({ go, preview = false }: { go: (v: string) => void; preview?: boolean }) {
   const total = SAMPLE_CONVERSATIONS.length;
   const resolved = SAMPLE_CONVERSATIONS.filter((c) => c.status === 'ai_resolved').length;
   const escalated = SAMPLE_CONVERSATIONS.filter((c) => c.status === 'escalated').length;
@@ -54,18 +54,18 @@ export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
     <div className='p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6'>
       <div role='status' className='flex flex-wrap items-center gap-3 bg-amber-50 ring-1 ring-amber-300 rounded-2xl px-4 py-3'>
         <Flame className='text-amber-600' size={18} />
-        <p className='text-sm text-amber-900 flex-1 min-w-[240px]'>
+        <p className='text-sm text-amber-900 flex-1 min-w-0 basis-52'>
           <b>DEMO WORKSPACE — synthetic sample data for evaluation.</b> Nothing on this page is connected
           to your real workspace, saved, or sent anywhere. Figures are computed from the sample
           dataset in this view only.
         </p>
-        <button onClick={() => go('dashboard')} className='bg-slate-950 text-white text-sm font-bold px-4 py-2 rounded-xl'>Open my real dashboard</button>
+        <button onClick={() => go('dashboard')} className='bg-slate-950 text-white text-sm font-bold px-4 py-2 rounded-xl'>{preview ? "Back to application" : "Open my real dashboard"}</button>
       </div>
 
       <div>
         <p className='text-xs font-bold tracking-[.18em] text-violet-600 uppercase'>Demo · Nimbus Outfitters (sample business)</p>
         <h1 className='font-display text-3xl sm:text-4xl font-bold mt-1'>Good morning, Demo User 👋</h1>
-        <p className='text-slate-500 mt-1'>This is exactly how the live dashboard looks with real data — same layout, same components, different (real) numbers.</p>
+        <p className='text-slate-500 mt-1'>Explore a representative dashboard populated with fictional example data. This is not a live workspace.</p>
       </div>
 
       <div className='grid sm:grid-cols-2 xl:grid-cols-4 gap-4'>
@@ -132,10 +132,10 @@ export default function DemoWorkspace({ go }: { go: (v: any) => void }) {
           </div>
         </div>
         <div className='lg:col-span-2 bg-gradient-to-br from-slate-950 via-violet-950 to-fuchsia-900 text-white rounded-3xl p-5 shadow-xl'>
-          <h3 className='font-display font-bold text-lg'>Like what you see?</h3>
-          <p className='text-white/70 text-sm mt-2'>Your real workspace shows these exact panels populated from your database — real conversations, real resolution rates, real usage.</p>
-          <button onClick={() => go('dashboard')} className='mt-4 bg-white text-slate-950 font-bold py-2.5 px-4 rounded-xl text-sm'>Go to my dashboard</button>
-          <button onClick={() => go('playground')} className='mt-2 w-full bg-white/10 ring-1 ring-white/25 text-white font-bold py-2.5 px-4 rounded-xl text-sm'>Try the AI playground</button>
+          <h3 className='font-display font-bold text-lg'>Explore the application</h3>
+          <p className='text-white/70 text-sm mt-2'>The live application uses authenticated workspace data. This sample does not invoke the AI provider or create records.</p>
+          <button onClick={() => go('dashboard')} className='mt-4 bg-white text-slate-950 font-bold py-2.5 px-4 rounded-xl text-sm'>{preview ? "Back to application" : "Go to my dashboard"}</button>
+          {!preview && <button onClick={() => go('playground')} className='mt-2 w-full bg-white/10 ring-1 ring-white/25 text-white font-bold py-2.5 px-4 rounded-xl text-sm'>Try the AI playground</button>}
         </div>
       </div>
     </div>

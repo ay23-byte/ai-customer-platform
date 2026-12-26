@@ -10,7 +10,7 @@ cards are labelled previews in-page and are *not* presented as screenshots.
 ## Required shots (capture on the final RC, seeded demo workspace)
 
 Destination when captured: `marketing/screenshots/` (created by
-`scripts/capture-screenshots.mjs` flow) + copies in the buyer package
+`marketing/capture-screenshots.mjs` flow) + copies in the buyer package
 `12-Product-Screenshots/`. Consistent 1440×900 desktop (mobile shot 360×800),
 HiDPI, demo workspace only, no credentials visible, `[DEMO]` labels intact.
 
@@ -48,3 +48,10 @@ Then: eyeball every image for credentials/customer data (there must be
 none), keep `[DEMO]` labelling visible where the UI shows it, and record
 capture commit + date in this file before using any image commercially.
 Until then, sales materials must rely on the live/seeded demo, not images.
+
+## Credential-free sample preview
+
+The CI job **credential-free browser preview** exercises `/?preview=demo`
+and produces a labelled synthetic preview screenshot at 390, 768 and 1440 px
+when it passes. These are not authenticated dashboard or live-AI screenshots.
+The full capture list above remains pending staging verification.

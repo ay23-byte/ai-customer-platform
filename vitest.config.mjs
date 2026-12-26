@@ -36,6 +36,9 @@ export default mergeConfig(
   defineConfig({
     test: {
       env: HERMETIC_ENV,
+      // Avoid oversubscribing CPU/memory on small buyer/CI machines.
+      // Unbounded file workers can starve jsdom and cause false timeouts.
+      maxWorkers: 4,
       // Pin discovery to THIS repo's tests/: the buyer-package staging
       // tree (dist-buyer/01-Source-Code) contains a full source copy, and
       // Vitest's default glob would otherwise execute that duplicate
