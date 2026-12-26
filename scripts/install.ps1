@@ -35,7 +35,7 @@ Write-Host @"
 Install complete. Next steps:
   1. Edit .env with your Supabase project values (+ optional AI/Stripe keys).
      See docs/BUYER_INSTALLATION_GUIDE.md.
-  2. Apply database migrations: supabase/migrations/0001..0011 (in order).
+  2. Apply database migrations: supabase/migrations/0001..0012 (in order).
   3. Run locally:  npm run dev        (hot reload, API adapter included)
      Or production Node server:  node scripts/server.mjs  (after npm run build)
 "@

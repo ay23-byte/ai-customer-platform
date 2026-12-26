@@ -27,7 +27,7 @@ Placeholder values in `.env` are treated as *not configured* everywhere
    **pgcrypto** (Database → Extensions).
 2. Apply migrations **in order** — easiest via Supabase CLI:
    `supabase link --project-ref <your-ref>` then `supabase db push`;
-   or paste each file from `supabase/migrations/` (0001…0011) into the SQL
+   or paste each file from `supabase/migrations/` (0001…0012) into the SQL
    editor in order. Never edit an applied migration; fixes are new files.
 3. Authentication (dashboard): enable Email provider; set **Site URL** to
    your app origin (e.g. `http://localhost:5173` for local dev); add
