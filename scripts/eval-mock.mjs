@@ -111,7 +111,7 @@ export function buildChunkRows(corpus, { emptyKb = false } = {}) {
 function resolvePath(row, col) {
   return col.split('.').reduce((acc, k) => (acc == null ? acc : acc[k]), row);
 }
-function makeFakeDb(chunkRows, sources) {
+export function makeFakeDb(chunkRows, sources) {
   const state = {
     conversations: new Map(),
     messages: [], tickets: [], usage: [],
