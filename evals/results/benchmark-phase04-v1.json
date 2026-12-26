@@ -1,8 +1,8 @@
 {
   "mode": "mock-benchmark",
   "note": "In-sandbox mock measurements (fake DB + extractive mock provider). NOT live latencies; no provider network or real PostgreSQL involved.",
-  "commit_sha": "32f3c4a2d39ab68fbbec75659e254875b00c6d12",
-  "at": "2026-12-26T07:42:01.480Z",
+  "commit_sha": "3ec0dd255695f390a4703a8cba996ceaddd3fe5d",
+  "at": "2026-12-26T07:43:18.190Z",
   "corpus_documents": 15,
   "corpus_chunks": 16,
   "scenarios": {
@@ -10,49 +10,49 @@
       "input_chars": 202573,
       "chunks": 201,
       "count": 1,
-      "p50_ms": 24.4,
-      "p95_ms": 24.4,
-      "max_ms": 24.4,
-      "mean_ms": 24.4
+      "p50_ms": 35,
+      "p95_ms": 35,
+      "max_ms": 35,
+      "mean_ms": 35
     },
     "retrieval_keyword": {
       "count": 100,
       "p50_ms": 0.8,
-      "p95_ms": 1.7,
-      "max_ms": 5.6,
-      "mean_ms": 0.9,
+      "p95_ms": 1.8,
+      "max_ms": 7.9,
+      "mean_ms": 1,
       "failures": 0
     },
     "chat_sequential": {
       "count": 20,
       "p50_ms": 2.4,
-      "p95_ms": 31.4,
-      "max_ms": 31.4,
-      "mean_ms": 4.2,
+      "p95_ms": 31.1,
+      "max_ms": 31.1,
+      "mean_ms": 4.1,
       "failures": 0
     },
     "chat_concurrent": {
       "turns": 20,
-      "wall_ms": 32.8,
+      "wall_ms": 31.1,
       "failures": 0,
       "usage_events": 20
     },
     "chat_long_conversation": {
       "count": 1,
-      "p50_ms": 5,
-      "p95_ms": 5,
-      "max_ms": 5,
-      "mean_ms": 5,
+      "p50_ms": 4.6,
+      "p95_ms": 4.6,
+      "max_ms": 4.6,
+      "mean_ms": 4.6,
       "failures": 0,
       "escalated": false,
       "history_messages": 80
     },
     "provider_failure_400": {
       "count": 1,
-      "p50_ms": 1.7,
-      "p95_ms": 1.7,
-      "max_ms": 1.7,
-      "mean_ms": 1.7,
+      "p50_ms": 1.6,
+      "p95_ms": 1.6,
+      "max_ms": 1.6,
+      "mean_ms": 1.6,
       "category": "invalid_request",
       "status": 400,
       "released_to_ai_error": true

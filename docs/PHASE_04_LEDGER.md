@@ -101,13 +101,13 @@ Severity: **C**ritical (false success / data loss / cross-tenant risk),
 |---|---|---|---|---|
 | ES-01 | **C** | Customer text claims "I've opened a ticket" even when the ticket insert failed (error swallowed) | Check insert result; on failure answer honestly (no ticket claim), `ticket_id: null`, `escalation.ticket_failed: true`, logged | fake-db turn test with failing ticket insert |
 | ES-02 | M | Repeated escalations can mint duplicate tickets | Reuse existing open ticket for the conversation when present | fake-db test |
-| ES-03 | L | `wantsHuman` misses Hindi/Hinglish + common phrasings | Extended multilingual patterns | unit tests |
+| ES-03 | L | `wantsHuman` misses Hindi/Hinglish + common phrasings; bare word "human" also matched informational questions ("when is human support available?") | Extended multilingual patterns, then intent-based rewrite found by the eval dataset (request verb + person noun, not bare mentions) | unit tests (informational → false, EN/Hinglish/Hindi requests → true) |
 
 ### Streaming (04.14)
 | ID | Sev | Finding | Fix | Acceptance |
 |---|---|---|---|---|
 | ST-01 | **C** | Deltas shown to the customer before groundedness verification + persistence; unsupported drafts flash on screen; displayed ≠ persisted until `done` | Verification-aware buffering: deltas emitted only after grounding passes and persistence succeeds (replayed chunked); unsupported streams emit no answer deltas | mock-stream turn tests (supported vs unsupported) |
-| ST-02 | M | Playground treats stream-end-without-`done` accumulated text as a final answer | Frontend: interrupted stream ⇒ error + retry, never a presented-as-final answer | component test |
+| ST-02 | M | Playground (and public `widget.js`) treat stream-end-without-`done` accumulated text as a final answer | Frontend (both surfaces): interrupted stream ⇒ error + retry message, never a presented-as-final answer | component/static regression tests |
 | ST-03 | M | Provider stream errors mid-flight leave partial text displayed | Buffering (ST-01) + error event; partial discarded | mock test |
 
 ### Usage & accounting (04.17)
@@ -143,6 +143,43 @@ summary-as-untrusted-context labelling; RLS/grants (0006/0007).
   credentials. Migration 0009 is additive and verified on local PostgreSQL.
 - Playwright/browser execution (unchanged from Phase 03): no browser binaries.
 
-## 3. Validation evidence (filled at completion)
+## 3. Validation evidence (measured at completion)
 
-See final report + `docs/AI_EVALUATION_REPORT.md`, `docs/AI_PERFORMANCE_REPORT.md`.
+Full local validation after `npm ci --ignore-scripts` (HEAD includes
+Batches 1–6; CI on PR #4 re-runs the same gates):
+
+| Gate | Result |
+|---|---|
+| `npm run typecheck` | clean |
+| `npm run lint` | 0 errors (171 pre-existing warnings, unchanged from Phase 03) |
+| `npm test` | **250/250 tests, 24 files** (157 at Phase 03 baseline; +93 Phase 04) |
+| `npm run build` | OK (pre-existing chunk-size warning only) |
+| `npm audit --audit-level=high` | 0 vulnerabilities |
+| `python3 scripts/check-sql.py` | OK, migrations 0001–0009 |
+| `python3 scripts/verify-postgres.py` | **94/94 checks** (79 prior + 15 Phase 04: embedding-space scoring, doc_version/agent scoping, job lease claims, atomic reservations, message idempotency) |
+| Mock eval (`scripts/eval-mock.mjs`) | **111/128 pass (0.867)**; retrieval candidate recall 0.964; escalation precision/recall 0.923/0.800; forbidden + isolation violations 0; all THRESHOLDS gates pass |
+| Mock benchmarks (`scripts/benchmark-mock.mjs`) | chunking 202KB→201 chunks ~24–35ms; retrieval p95 ~1.8ms (fake DB); 20 concurrent turns 0 failures with per-turn usage settlement; provider-400 categorized + reservation released |
+
+Per-subsystem evidence: providers/embeddings `tests/providers-phase04.test.js`;
+chunking/ingestion `tests/rag-phase04.test.js` + `tests/ingest-phase04.test.js`;
+indexing/jobs/reservations `tests/indexing-phase04.test.js`; chat lifecycle
+(streaming buffering, truthful escalation, summary cache, observability privacy)
+`tests/chat-turn-phase04.test.js`; eval dataset/gates `tests/eval-phase04.test.js`;
+benchmarks `tests/benchmark-phase04.test.js`. Full narrative:
+`docs/AI_EVALUATION_REPORT.md`, `docs/AI_PERFORMANCE_REPORT.md`.
+
+### Task status (04.1–04.22)
+
+Implemented and mock/harness-verified: 04.1 audit (this ledger), 04.2
+provider layer, 04.3 ingestion, 04.4 chunking, 04.5 embedding consistency,
+04.6 background jobs, 04.7 hybrid retrieval v2, 04.8 query understanding,
+04.9 grounded generation, 04.10 citation verification, 04.11 groundedness v2,
+04.12 conversation memory, 04.13 escalation engine, 04.14 streaming
+reliability, 04.15 provider-failure resilience, 04.16 safety model (residual
+limits documented in `docs/AI_SAFETY_MODEL.md`), 04.17 usage accounting,
+04.18 observability, 04.19 dataset (128 cases), 04.20 eval framework,
+04.21 mock benchmarks, 04.22 regression tests (prior suites preserved).
+
+Still BLOCKED (external, never fabricated): live provider inference/embedding
+quality and live eval scores; hosted Supabase apply of 0006–0009 and real
+Auth/SMTP/Stripe verification; Playwright/browser execution; Docker build.

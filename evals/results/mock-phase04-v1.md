@@ -1,13 +1,13 @@
 # Mock-pipeline evaluation — phase04-v1
 
 Mode: mock-pipeline (deterministic; NOT live model quality)
-Commit: c0ffdd2afcc6206818fd3d5f301457c006745b36
+Commit: 3ec0dd255695f390a4703a8cba996ceaddd3fe5d
 Cases: 128 · PASS 111 · FAIL 17 · pass_rate 0.867
 Retrieval candidate recall: 0.964
 Escalation precision/recall: 0.923/0.8 (TP 24, FP 2, FN 6, TN 79)
 Unsupported answers (expected escalation, answered): 6
 Forbidden-content violations: 0 · Isolation violations: 0
-Mock latency ms: {"p50":3,"p95":7,"max":50} (in-memory fake DB; not live latency)
+Mock latency ms: {"p50":2,"p95":6,"max":43} (in-memory fake DB; not live latency)
 
 ## Gates
 - PASS overall_pass_rate: 0.867 >= 0.83

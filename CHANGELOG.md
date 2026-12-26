@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased — Phase 04: Production-Grade AI Engine & RAG Architecture (2026-12-26)
+
+Providers normalized (categorized `ProviderError`s, capped `Retry-After`
+retries, response-shape validation, CRLF-tolerant SSE, dimension registry,
+deterministic mock embeddings). Ingestion hardened (structure-preserving
+HTML, RFC-4180 CSV, friendly PDF/DOCX errors, unicode normalization,
+streaming-capped URL fetch) with structured chunking (headings/lists/
+tables/FAQ, number-safe sentences, overlap, full per-chunk metadata).
+Versioned indexing + migration `0009_phase04_ai_rag.sql`: per-chunk
+`doc_version`/`embedding_model`/`embedding_dim`, space-safe retrieval RPC
+v2, `knowledge_jobs` with lease-claim worker, atomic `reserve_ai_message`,
+message idempotency index, conversation-summary cache. Chat turns reserve
+before generation and settle/release exactly once; streaming is
+verification-aware (buffered until grounded + persisted, Playground and
+widget); escalation never claims a ticket that was not created; citations
+distinguish verified vs provenance-only; groundedness v2 separates lexical
+and numeric signals. Allow-list structured logging with correlation ids.
+Evaluation: deterministic 128-case dataset (`evals/`, EN/Hindi/Hinglish)
++ mock-pipeline runner with regression gates (111/128 pass, zero
+forbidden/isolation violations) — live runner remains BLOCKED without
+staging; mock performance benchmarks added. Evidence: 250/250 tests,
+94/94 PostgreSQL harness checks, typecheck clean, lint 0 errors, audit 0.
+
+
 ## Unreleased — Phase 03: Professional ResolveAI Frontend and Complete UI/UX (2026-12-26)
 
 Full frontend audit + completion (tasks 03.1–03.23). Design system
