@@ -166,7 +166,11 @@ export async function extractFileText(filename, buffer) {
     let parsed;
     try {
       const { default: pdfParse } = await import('pdf-parse/lib/pdf-parse.js');
-      parsed = await pdfParse(buffer);
+      // Normalize to an exact-size Uint8Array: pdf.js (v1.10.100 bundled
+      // with pdf-parse) intermittently throws "bad XRef entry" on pooled
+      // Buffer views with byteOffset != 0 (07.7 finding). Upload parsers
+      // may hand us pooled slices; the copy is bounded by MAX_FILE_BYTES.
+      parsed = await pdfParse(new Uint8Array(buffer));
     } catch { throw badRequest('Could not extract text from this PDF — the file may be corrupt or encrypted'); }
     if (!parsed.text?.trim()) throw badRequest('No extractable text found in PDF (scanned PDFs need OCR)');
     return {

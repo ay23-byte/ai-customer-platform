@@ -92,3 +92,18 @@ drills remain **[BLOCKED]** pending operator staging credentials
 (SEC-27). Data classes needing scheduled purges (audit logs, email
 bodies, delivered-webhook ledgers) are inventoried in
 `docs/DATA_RETENTION_POLICY.md`.
+
+---
+
+## Phase 07 rehearsal (07.26, 2026-12-26)
+
+`python3 scripts/backup-rehearsal.py` exercises the shipped
+`scripts/backup-db.sh` / `scripts/restore-db.sh` end-to-end on a disposable
+PostgreSQL 16.2 (pgvector 0.8.0) with all migrations 0001–0010 and synthetic
+data (1 workspace, 2 knowledge sources, 3 chunks): **12/12 checks pass** —
+dump + SHA-256 sidecar verification, `--dry-run` listing, refusal on
+mismatched `CONFIRM_RESTORE`, restore into a fresh empty database, and
+row-count / RLS-policy (40) / pgvector-extension parity plus a working
+`match_knowledge_chunks` RPC post-restore. Evidence:
+`docs/evidence-phase07/backup-restore.json`. Operator note: restore targets
+an **empty** database by design; move dumps to encrypted/off-host storage.

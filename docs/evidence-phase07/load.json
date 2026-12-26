@@ -1,0 +1,63 @@
+{
+  "tool": "scripts/load-test.mjs",
+  "mode": "local loopback closed-loop against GET /api/health (DB-less); app-overhead only, not a capacity claim",
+  "max_vu_cap": 50,
+  "per_vu_requests": 20,
+  "abort_error_rate_threshold": 0.2,
+  "measured_at": "2026-12-26T09:15:28.190Z",
+  "commit_sha": "b34a58931526f3ce8cac68b63a272ad60c06550b",
+  "levels": [
+    {
+      "concurrency": 1,
+      "requests": 20,
+      "planned_requests": 20,
+      "aborted": false,
+      "errors": 0,
+      "error_rate": 0,
+      "throughput_rps": 607.79,
+      "p50_ms": 1.01,
+      "p95_ms": 2.49,
+      "p99_ms": 2.81,
+      "max_ms": 2.81
+    },
+    {
+      "concurrency": 10,
+      "requests": 200,
+      "planned_requests": 200,
+      "aborted": false,
+      "errors": 0,
+      "error_rate": 0,
+      "throughput_rps": 1605.24,
+      "p50_ms": 5.17,
+      "p95_ms": 11.97,
+      "p99_ms": 13.59,
+      "max_ms": 13.84
+    },
+    {
+      "concurrency": 25,
+      "requests": 500,
+      "planned_requests": 500,
+      "aborted": false,
+      "errors": 0,
+      "error_rate": 0,
+      "throughput_rps": 1785.9,
+      "p50_ms": 9.59,
+      "p95_ms": 32.76,
+      "p99_ms": 54.49,
+      "max_ms": 58.48
+    },
+    {
+      "concurrency": 50,
+      "requests": 1000,
+      "planned_requests": 1000,
+      "aborted": false,
+      "errors": 0,
+      "error_rate": 0,
+      "throughput_rps": 2374.69,
+      "p50_ms": 17.75,
+      "p95_ms": 39.12,
+      "p99_ms": 45.06,
+      "max_ms": 48.09
+    }
+  ]
+}

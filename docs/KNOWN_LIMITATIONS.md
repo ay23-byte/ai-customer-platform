@@ -142,3 +142,22 @@ for verification status). Items are ordered by buyer impact, not severity.
   migrations 0006–0010 on hosted Supabase, hosted restore drill, real
   SMTP/Stripe/AI-provider/connector credentials and approvals, Docker
   build verification, and Playwright/browser execution.
+
+## Phase 07 additions (2026-12-26)
+
+6. **Browser acceptance outstanding:** Chromium/Firefox/WebKit execution,
+   responsive screenshots across the 7-viewport matrix, and browser axe
+   runs are configured (`e2e/`, `staging-e2e.yml`) but were BLOCKED by the
+   sandbox (no browsers downloadable). Run the staging workflow before
+   quoting browser/responsive/a11y conformance.
+7. **Docker unverified in seller sandbox:** image packaging fixed after
+   static review (P07-D11) but `docker build` itself is operator-blocked;
+   follow `docs/DOCKER_DEPLOYMENT.md` and record evidence.
+8. **Load/perf numbers are local-overhead only:** loopback DB-less
+   benchmarks (health p95 ≈1ms warm, 50-VU p95 39ms) do not establish
+   hosted capacity, Core Web Vitals, or DB-backed CRUD latency; measure on
+   staging with seeded data before publishing performance claims.
+9. **Local full-infra note:** the app expects Supabase (Auth + PostgREST);
+   the bundled compose Postgres profile is for migration rehearsal, not an
+   app backend. `supabase start` (CLI) or a hosted project is required for
+   a working deployment.

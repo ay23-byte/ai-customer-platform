@@ -107,3 +107,16 @@ const server = createServer(async (req, res) => {
 
 const port = Number(process.env.PORT || 8080);
 server.listen(port, '0.0.0.0', () => console.log(`ResolveAI listening on http://0.0.0.0:${port}`));
+
+// Graceful shutdown (07.22): stop accepting, drain, exit. Force-exit after
+// 5s so a hung keep-alive/stream cannot block container stop forever.
+let shuttingDown = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[server] ${sig} received, draining…`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000);
+  });
+}

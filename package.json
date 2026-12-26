@@ -1,7 +1,7 @@
 {
   "name": "resolveai",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.0-rc.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,18 +12,19 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "sbom": "node scripts/generate-sbom.mjs",
-    "test:security": "vitest run tests/security-phase06.test.js"
+    "test:security": "vitest run tests/security-phase06.test.js",
+    "test:coverage": "vitest run --coverage --coverage.provider=v8 --coverage.include='api/_lib/**/*.js' --coverage.reporter=text-summary --coverage.reporter=html",
+    "test:e2e": "playwright test -c e2e/playwright.config.mjs",
+    "check:env": "node scripts/check-env.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.99.1",
     "@tailwindcss/vite": "^4.2.1",
-    "framer-motion": "^12.35.0",
     "lucide-react": "^0.577.0",
     "mammoth": "^1.13.1",
     "pdf-parse": "^1.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
-    "react-router-dom": "^7.13.1",
     "tailwindcss": "^4.2.1"
   },
   "devDependencies": {
@@ -35,6 +36,7 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",

@@ -15,7 +15,8 @@ COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts --omit=dev && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY api ./api
-COPY scripts/server.mjs ./scripts/server.mjs
+# server.mjs imports ./env-file.mjs (loadDotEnv) — both must ship (07.22 fix).
+COPY scripts/server.mjs scripts/env-file.mjs ./scripts/
 USER node
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \

@@ -183,3 +183,23 @@ drill, live SMTP/Stripe/AI/connector verification, Docker, Playwright.
 Recommendation: Phase 07 (hosted staging verification + go-live) should
 start only once the operator supplies a staging Supabase project and
 provider credentials.
+
+---
+
+## Phase 07 overprint (2026-12-26) — production acceptance
+
+RC `1.0.0-rc.1`, acceptance-tested at `b34a589`. Deterministic evidence:
+388/388 tests, 85.07% statement coverage on critical backend (`api/_lib`),
+107/107 disposable-PostgreSQL checks (PG 16.2/pgvector 0.8.0, migrations
+0001–0010), mock AI eval 111/128 gates-pass (NOT live quality), lifecycle +
+knowledge-format + reliability suites green, backup/restore rehearsal 12/12,
+clean-room buyer install exit 0, **3 consecutive acceptance-battery PASS**,
+`npm audit` high = 0, SBOM 395 components. Defects found & fixed: P07-D1
+buyer-install test-env leakage (High), P07-D2 placeholder-config honesty,
+P07-D3 PDF pooled-buffer extraction, P07-D11 Docker runtime COPY.
+
+Still **BLOCKED (externally)** and not claimed: real-browser/responsive/
+axe execution, Docker build/run, hosted Supabase Auth email flows, live AI
+quality/embedding calls, live Stripe/SMTP/connector stores. Sale materials
+must keep the pre-revenue disclosure and must not convert the above
+BLOCKED items into claims. Full detail: `docs/PHASE_07_LEDGER.md`.
