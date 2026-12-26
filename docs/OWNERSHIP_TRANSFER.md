@@ -99,7 +99,7 @@ F-08-01/F-08-02 in `docs/ASSET_OWNERSHIP_INVENTORY.md`):
    `THIRD_PARTY_NOTICES.md`, the SBOM and per-package notices; record the
    `jszip` MIT election (F-08-03); application licence per owner's
    counsel-selected terms (F-08-01).
-7. **Migration & verification:** buyer applies migrations 0001–0011 in
+7. **Migration & verification:** buyer applies migrations 0001–0012 in
    their database, runs the buyer install guide + smoke checklist, and
    schedules the hosted-verification items listed as BLOCKED in
    `docs/PHASE_08_LEDGER.md` §6.

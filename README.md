@@ -7,10 +7,10 @@ shouldn't answer. Built with React + Vite + Tailwind, Supabase
 (OpenAI / Anthropic / Gemini / OpenAI-compatible), and Stripe billing.
 
 > **Status:** hardened platform code-complete with a full test/CI harness.
-> Live deployment requires your own Supabase project, an AI provider key,
-> and Stripe keys — without them the app honestly reports "not configured"
-> instead of showing demo data. See `docs/COMMERCIAL_READINESS.md` for the
-> per-milestone audit (34 milestones, no blocked item marked complete).
+> Live support requires a configured Supabase project and AI provider.
+> Billing is optional; unavailable services report "not configured"
+> instead of showing demo data. See `docs/FINAL_PRODUCT_READINESS_REPORT.md` for the
+> current evidence and external verification limits.
 
 ## Features
 
@@ -36,12 +36,13 @@ shouldn't answer. Built with React + Vite + Tailwind, Supabase
 ```bash
 npm ci --ignore-scripts
 cp .env.example .env   # fill in Supabase + at least one AI provider key
-# apply supabase/migrations/0001..0006 to your Supabase project (in order)
+# apply supabase/migrations/0001..0012 to your Supabase project (in order)
 npm run dev            # http://localhost:5173  (+ /api/health to check config)
 ```
 
 Without env vars the UI loads and explains exactly what is missing — there is
-no demo mode and no fake data. `npm run dev` works on Windows, macOS and
+no fabricated live data. An isolated sample-only preview is available at
+`/?preview=demo` without configuring a database. `npm run dev` works on Windows, macOS and
 Linux with or without a `.env` file (the dev server loads `.env` itself);
 Node 22 is pinned in `.nvmrc` (`engines: >=20`).
 
@@ -55,7 +56,7 @@ Node 22 is pinned in `.nvmrc` (`engines: >=20`).
 | `npm run typecheck` | `tsc -b` |
 | `npm test` | Vitest unit + API import-graph tests |
 | `node reindex-knowledge.mjs --workspace <uuid> --confirm <same-uuid> [--dry-run]` | Re-embed knowledge chunks for one workspace (explicit confirmation required; see `scripts/reindex-lib.mjs`) |
-| `python3 scripts/verify-postgres.py` | Full migration + RLS + grants verification on real PostgreSQL (49 checks) |
+| `python3 scripts/verify-postgres.py` | Full migration + RLS + grants verification on real PostgreSQL (116 checks recorded after 0012) |
 
 ## Documentation
 
@@ -91,7 +92,7 @@ api/            Serverless endpoints (Vercel) — same handlers run in dev
 api/_lib/       http/auth/rbac/db/validate/audit/usage/billing/ingest + ai/
 src/            React SPA (auth-gated dashboard)
 public/widget.js  Embeddable customer-site widget
-supabase/       Migrations 0001–0006 + RLS isolation test script
+supabase/       Migrations 0001–0012 + RLS isolation test script
 tests/          Vitest suites        evals/   AI evaluation dataset
 docs/           Documentation set    scripts/  dev adapter + eval runner
 ```

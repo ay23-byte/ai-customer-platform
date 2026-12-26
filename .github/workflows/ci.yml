@@ -50,6 +50,9 @@ jobs:
           retention-days: 14
       - name: Production build
         run: npm run build
+      - name: Release archive isolation regression
+        if: matrix.os == 'ubuntu-latest'
+        run: python3 scripts/test-release-packaging.py
       - name: Dev server smoke (boots without .env; health + SPA respond)
         shell: bash
         run: |
@@ -105,3 +108,41 @@ jobs:
           make -C pgvector-0.8.0 install PG_CONFIG="$PG_CONFIG"
       - name: Execute migrations + RLS/isolation + grants checks (scripts/verify-postgres.py)
         run: python3 scripts/verify-postgres.py
+
+  preview-browser:
+    name: credential-free browser preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/preview-browser-smoke.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: synthetic-preview-screenshots
+          path: test-results/sample-preview
+          if-no-files-found: error
+
+  container-smoke:
+    name: credential-free Docker build and health smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: docker build -t resolveai-ci .
+      - name: Verify container health and SPA
+        run: |
+          docker run -d --name resolveai-ci -p 127.0.0.1:5198:8080 resolveai-ci
+          trap 'docker logs resolveai-ci; docker rm -f resolveai-ci' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5198/api/health > health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"database_configured":false' health.json
+          curl -fsS 'http://127.0.0.1:5198/?preview=demo' >/dev/null

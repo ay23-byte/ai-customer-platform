@@ -9,13 +9,14 @@ BLOCKED, never rounded up.
 - Specification & status split: `docs/PRODUCT_SPECIFICATION.md`
 - Commercial stage: **pre-revenue; no customers/revenue/testimonials exist.**
 - Readiness assessment: `docs/FINAL_PRODUCT_READINESS_REPORT.md`
+- Latest release-engineering findings: `docs/SALE_READY_FINAL_AUDIT.md`
 
 ## Architecture & code
 
 - System design: `docs/ARCHITECTURE.md`, `docs/DEVELOPER_HANDOVER.md`
 - Data model: `docs/DATABASE_SCHEMA.md` · multi-tenancy:
   `docs/MULTI_TENANT_ARCHITECTURE.md` · RBAC matrix:
-  `docs/RBAC_PERMISSION_MATRIX.md` · migrations `supabase/migrations/` 0001–0011
+  `docs/RBAC_PERMISSION_MATRIX.md` · migrations `supabase/migrations/` 0001–0012
 - AI/RAG: `docs/AI_ARCHITECTURE.md`, `docs/RAG_ARCHITECTURE.md`,
   `docs/AI_PERFORMANCE_REPORT.md`, `docs/AI_EVALUATION_REPORT.md`,
   `docs/EMBEDDING_COMPATIBILITY.md`
@@ -27,8 +28,8 @@ BLOCKED, never rounded up.
 | Claim | Evidence artifact | Result |
 |---|---|---|
 | Core functionality works | `docs/END_TO_END_ACCEPTANCE_REPORT.md`, lifecycle suite | pass (all legs) |
-| DB schema/RLS/RPCs correct on real PostgreSQL 16.2 + pgvector 0.8.0 | `scripts/verify-postgres.py` (CI `postgres-verify` job) | 107/107 |
-| Test suite health + coverage | `docs/MASTER_TEST_REPORT.md` | 388/388; 85.07% statements (`api/_lib`) |
+| DB schema/RLS/RPCs correct on real PostgreSQL 16.2 + pgvector 0.8.0 | `scripts/verify-postgres.py` (CI `postgres-verify` job) | 116/116 |
+| Test suite health + coverage | `docs/MASTER_TEST_REPORT.md` | 401/401 local refresh; historical 85.07% statements (`api/_lib`) |
 | AI pipeline behaviour (mock) | `evals/results/mock-phase07.json` | 111/128, gates pass — **mock only** |
 | Security posture | `docs/SECURITY_AUDIT.md`, `docs/PHASE_06_LEDGER.md`, `docs/THREAT_MODEL.md`, `docs/API_SECURITY_MATRIX.md`, `docs/TENANT_ISOLATION_REPORT.md` | 0 Critical/High (Phase 06); regression green |
 | Performance/load (local overhead) | `docs/PERFORMANCE_REPORT.md`, `docs/LOAD_TEST_REPORT.md`, `docs/evidence-phase07/*.json` | loopback only — see caveats |
@@ -51,7 +52,7 @@ BLOCKED, never rounded up.
 - Admin: `docs/ADMINISTRATOR_MANUAL.md` · users: `docs/USER_MANUAL.md`
 - Costs: `docs/OPERATING_COST_MODEL.md` (variables/formulas; no invented pricing)
 - Release/rollback: `docs/RELEASE_RUNBOOK.md`; archive + SHA-256:
-  `docs/marketplace/PACKAGE_MANIFEST.md`
+  `dist-buyer/PACKAGE_MANIFEST.md`
 
 ## Explicitly NOT verified (buyer to run on staging)
 

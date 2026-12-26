@@ -11,7 +11,7 @@ team inbox, analytics, usage plans and a REST API.
 
 **What is included in the acquisition?**
 Source code (SPA, API, workers, widget, marketing site), DB migrations
-0001–0011, automated tests (388), CI workflows, deployment files
+0001–0012, automated tests (401), CI workflows, deployment files
 (Docker/Vercel/standalone Node), full documentation set, demo seed,
 SBOM + third-party notices, and the due-diligence package. See
 `docs/ACQUISITION_HANDOVER.md` for the deliverables checklist and what
@@ -26,7 +26,7 @@ AI providers behind an abstraction (OpenAI/Anthropic/Gemini/OpenAI-compatible).
 No and no. It is a pre-revenue software product; no traction is claimed.
 
 **What has been tested?**
-388 automated tests; disposable-PostgreSQL suite 107/107 (fresh install,
+401 automated tests; disposable-PostgreSQL suite 116/116 (fresh install,
 RLS isolation, RPCs, restore); handler-level lifecycle E2E (all legs);
 knowledge-format fixtures incl. crafted PDF/DOCX; security regression;
 backup/restore rehearsal; clean-room install; three consecutive

@@ -466,6 +466,22 @@ function Gate() {
 }
 
 export default function App() {
+  const params = new URLSearchParams(window.location.search);
+  // Deliberately isolated, synthetic UI preview. Never mounts AuthProvider,
+  // Shell, or any API-backed page; all normal routes retain their auth gate.
+  if (params.get('preview') === 'demo' && !params.has('reset')) {
+    return (
+      <main className="min-h-screen bg-canvas">
+        <header className="bg-shell text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="font-display font-bold flex items-center gap-2"><MessageSquare size={21} /> ResolveAI</div>
+          <a href={window.location.pathname} className="text-sm font-semibold text-violet-200 hover:underline">Back to application</a>
+        </header>
+        <Suspense fallback={<p role="status" className="p-6">Loading sample workspace…</p>}>
+          <DemoWorkspace preview go={() => { window.location.assign(window.location.pathname); }} />
+        </Suspense>
+      </main>
+    );
+  }
   return (
     <AuthProvider>
       <Gate />

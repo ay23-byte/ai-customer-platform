@@ -29,12 +29,19 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Production build
         run: npm run build
-      - name: Package buyer tarball (env-secret exclusion enforced)
-        run: bash scripts/package-release.sh
+      - name: Verify release packaging isolation
+        run: python3 scripts/test-release-packaging.py
+      - name: Package committed source and buyer bundle
+        run: |
+          bash scripts/package-release.sh
+          bash scripts/build-buyer-package.sh
       - name: Upload release candidate + checksum
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: resolveai-release-candidate
-          path: dist-release
+          path: |
+            dist-release
+            dist-buyer/*.zip
+            dist-buyer/PACKAGE_MANIFEST.md
           retention-days: 30
           if-no-files-found: error

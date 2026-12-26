@@ -1,44 +1,22 @@
 #!/usr/bin/env bash
-# Build a clean, versioned release archive for buyer handover (SALE-006).
-# Excludes: .git, dependencies, build output, local env/secrets, caches,
-# test reports and previous archives. Prints the archive contents summary
-# and its SHA-256. The archive itself is gitignored (dist-release/).
+# Package only the committed snapshot. Local files are never release inputs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
-VERSION="$(node -p "require('./package.json').version")"
+SHA="$(git rev-parse HEAD)"
+STAGE="$(mktemp -d)"
+trap 'rm -rf "$STAGE"' EXIT
+mkdir "$STAGE/source"
+python3 scripts/stage-release-source.py "$SHA" "$STAGE/source"
+VERSION="$(node -p "require(process.argv[1]).version" "$STAGE/source/package.json")"
 OUT_DIR="dist-release"
 OUT="$OUT_DIR/resolveai-${VERSION}.tar.gz"
 mkdir -p "$OUT_DIR"
-
-echo "==> Packaging ResolveAI v${VERSION} -> $OUT"
-tar \
-  --exclude='./.git' \
-  --exclude='./node_modules' \
-  --exclude='./dist' \
-  --exclude='./dist-release' \
-  --exclude='./coverage' \
-  --exclude='./test-results' \
-  --exclude='./playwright-report' \
-  --exclude='./blob-report' \
-  --exclude='./marketing/screenshots' \
-  --exclude='./.env' \
-  --exclude='./.env.[!e]*' \
-  --exclude='./.cache' \
-  --exclude='./.arena' \
-  --exclude='*.tar.gz' \
-  --exclude='*.tgz' \
-  --exclude='./.DS_Store' \
-  -czf "$OUT" .
-
-echo "==> Archive contents (top level):"
-tar -tzf "$OUT" | sed 's#/.*##' | sort -u
-
-echo "==> Secret check (must print nothing):"
-if tar -tzf "$OUT" | grep -E '(^|/)\.env$|(^|/)\.env\.' | grep -v '\.env\.example$'; then
-  echo "ERROR: archive contains env files — aborting"; exit 1
-fi
-echo "    clean"
-
-if command -v sha256sum >/dev/null; then sha256sum "$OUT"; fi
-echo "Done: $OUT ($(du -h "$OUT" | cut -f1))"
+# Historical manifests refer to other builds and must not describe this one.
+rm -f "$STAGE/source/docs/marketplace/PACKAGE_MANIFEST.md"
+echo "==> Packaging ResolveAI v${VERSION} at $SHA"
+tar -czf "$STAGE/release.tar.gz.tmp" -C "$STAGE/source" .
+mv "$STAGE/release.tar.gz.tmp" "$OUT"
+(cd "$OUT_DIR" && sha256sum "$(basename "$OUT")" > "$(basename "$OUT").sha256")
+echo "Commit: $SHA"
+cat "$OUT.sha256"
+echo "Done: $OUT"

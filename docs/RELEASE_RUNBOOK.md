@@ -2,7 +2,7 @@
 
 ## Versioning
 
-Semantic versioning in `package.json` (current RC: **1.0.0-rc.1**).
+Semantic versioning in `package.json` (current version: **1.0.0**).
 Tags: `v<semver>` (e.g. `v1.0.0-rc.1`, then `v1.0.0`). The tag trigger in
 `.github/workflows/release.yml` builds + packages the buyer tarball — it
 never publishes or deploys by itself.
@@ -17,10 +17,12 @@ never publishes or deploys by itself.
    (`python3 scripts/backup-rehearsal.py`).
 3. **Package:** `bash scripts/package-release.sh` →
    `dist-release/resolveai-<version>.tar.gz` + SHA-256. The script enforces
-   secret exclusion (`.env` files other than `.env.example`, `.git`,
-   `node_modules`, caches, prior tarballs are excluded and checked).
+   a committed-snapshot policy: untracked and locally modified files cannot
+   enter either archive. Known private/generated paths and links are rejected.
+   Review tracked content for sensitive data separately. Full buyer archive:
+   `bash scripts/build-buyer-package.sh` (manifest in `dist-buyer/`).
 4. **Verify archive:** extract to a temp dir; assert no `.env` (except
-   `.env.example`), no `node_modules`, migrations 0001–0010 present,
+   `.env.example`), no `node_modules`, migrations 0001–0012 present,
    `package.json` version matches; recompute SHA-256 and compare.
 5. **Tag & publish:** `git tag v<version>` → push tag; attach the tarball +
    checksum to the GitHub Release with changelog notes. (Manual step —
@@ -32,8 +34,7 @@ Phase 07 instance: `resolveai-1.0.0-rc.1.tar.gz` built by
 `scripts/package-release.sh` from the committed accepted tree (acceptance
 runs on `b34a589`; later commits are docs/packaging-only). The script
 prints the archive SHA-256 at packaging time; the value for the shipped
-archive is recorded in the PR description / GitHub Release (recomputing
-from the same tree reproduces it — `sha256sum dist-release/*.tar.gz`).
+archive is recorded in the PR description / GitHub Release (verify the actual distributed archive — `sha256sum dist-release/*.tar.gz`).
 
 ## Rollback
 

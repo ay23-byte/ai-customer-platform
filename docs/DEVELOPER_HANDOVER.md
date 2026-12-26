@@ -25,7 +25,7 @@ api/                  Node handlers (req/res, Vercel-compatible).
 public/widget.js      embeddable visitor widget (served at /widget.js)
 scripts/              server.mjs (standalone prod server), workers,
                       installers, backup/restore, eval + benchmark harnesses
-supabase/migrations/  0001–0011 SQL (source of truth for schema)
+supabase/migrations/  0001–0012 SQL (source of truth for schema)
 supabase/demo/        fictional demo seed/reset SQL
 tests/                Vitest suites (388) · e2e/ Playwright specs (staging)
 marketing/            standalone marketing site (separate from the app)

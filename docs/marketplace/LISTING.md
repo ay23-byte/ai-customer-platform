@@ -11,7 +11,7 @@ ResolveAI is a complete AI customer-support platform: train a chatbot on
 your documents and website, answer visitors with cited sources via an
 embeddable widget, and hand off to your team's inbox and tickets when the
 AI should not guess. React/TypeScript app, Node API, Supabase (PostgreSQL
-+ pgvector) backend, 388 automated tests, full documentation.
++ pgvector) backend, 401 automated tests, full documentation.
 
 ## Long description
 
@@ -55,7 +55,7 @@ need heavyweight enterprise contracts. Teams need grounded answers from
 
 React + TypeScript (Vite) · Node serverless handlers or standalone Node
 server · Supabase PostgreSQL/pgvector/Auth · Docker image · Vercel-ready.
-Self-hostable; keyless degraded/demo mode included.
+Self-hostable; isolated sample preview at `/?preview=demo`.
 
 ## Deliverables
 
@@ -70,7 +70,7 @@ counsel — no licence file ships yet.**
 
 Known limitations are disclosed in `docs/KNOWN_LIMITATIONS.md`; browser/
 Docker/hosted verification items are listed as BLOCKED (external) in
-`docs/PHASE_08_LEDGER.md`. Demonstrations: built-in marketing demo
+`docs/PHASE_08_LEDGER.md`. Demonstrations: credential-free synthetic app preview at `/?preview=demo`, built-in marketing demo
 (static, labelled sample answers) + seeded fictional workspace
 (`docs/DEMO.md`). Screenshot/video production packages are prepared;
 capture/recording is pending a browser-capable environment

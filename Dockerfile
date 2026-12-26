@@ -5,7 +5,15 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --ignore-scripts
-COPY . .
+# Vite embeds these browser-safe values at build time. Server-only secrets
+# are deliberately not accepted as build arguments.
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_ANON_KEY
+COPY index.html vite.config.ts tsconfig*.json ./
+COPY src ./src
+COPY public ./public
+COPY api ./api
+COPY scripts/vite-api-plugin.js scripts/env-file.mjs ./scripts/
 RUN npm run build
 
 FROM node:22-alpine AS runtime
