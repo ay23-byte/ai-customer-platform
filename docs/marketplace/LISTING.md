@@ -1,109 +1,77 @@
-# ResolveAI — Master Listing Copy
+# ResolveAI — Draft Product Listing (Phase 08.21)
 
-## Product title options
+**DRAFT for authorised owner review — not published anywhere.**
+Commercial stage, stated plainly: **pre-revenue source-code product; no
+customers, revenue, testimonials or partnerships.** No valuation or sale
+outcome is implied. Integrations are described at their verified status.
 
-1. ResolveAI — AI Customer Support Agent (SaaS Source Code)
-2. AI Chatbot Platform for Websites: RAG Knowledge Base, Widget, Inbox & Stripe Billing
-3. White-Label-Ready AI Support Agent — Full Source Code Sale
-
-## Short description (≈300 chars)
+## Short description
 
 ResolveAI is a complete AI customer-support platform: train a chatbot on
-your documents and website, answer visitors with cited sources, and
-escalate to humans cleanly. Includes embeddable widget, team inbox,
-tickets, analytics, Stripe subscriptions, full test suite and buyer
-documentation. Pre-revenue; sold as source code with ownership transfer.
+your documents and website, answer visitors with cited sources via an
+embeddable widget, and hand off to your team's inbox and tickets when the
+AI should not guess. React/TypeScript app, Node API, Supabase (PostgreSQL
++ pgvector) backend, 388 automated tests, full documentation.
 
-## Detailed description
+## Long description
 
-**ResolveAI** is a production-structured AI customer support product,
-sold as a complete source-code acquisition (not a subscription business).
+ResolveAI gives a business a support agent that reads from the business's
+own knowledge base — PDF/DOCX/TXT/Markdown/CSV uploads, pasted text and
+website pages — then answers on the business's own site through a
+brandable chat widget. Every answer carries citations; when retrieval
+support is weak, the conversation escalates to a human with full context
+as a ticket, instead of improvising.
 
-The buyer receives a working application: visitors chat with an AI agent
-on the customer's website; the agent retrieves answers from the business's
-own knowledge base (PDF, Word, text, CSV, website pages) using hybrid
-semantic + keyword search, cites its sources, and escalates to a human
-ticket with full context when it cannot answer confidently.
+The included product covers the whole support loop: multi-workspace
+tenancy with role-based team access, AI agents (tone, instructions,
+provider/model, escalation threshold), a Playground for safe testing,
+team inbox and ticket management, analytics and usage metering, plan
+entitlements with Stripe billing (checkout/portal/webhooks), a scoped
+REST API with OpenAPI description, signed outbound webhooks, inbound
+connector gateway, and eight connectors (website widget, generic, email,
+Slack, Shopify, WooCommerce, WordPress, WhatsApp). Background workers
+handle knowledge indexing and integration delivery/sync.
 
-**What's included**
+## Problem
 
-- React + TypeScript dashboard (auth, workspaces, knowledge, inbox,
-  tickets, analytics, billing, team settings) and a shadow-DOM embeddable
-  widget (`public/widget.js`) for any website.
-- Serverless API (Vercel-style handlers, also runnable via a bundled
-  Node production server / Docker) with session auth, workspace RBAC
-  (owner/admin/agent/analyst/viewer), audit logging and rate limiting.
-- Multi-provider AI layer (OpenAI, Anthropic, Gemini, OpenAI-compatible)
-  with streaming, provider fallback over configured keys only, cost
-  estimation, conversation summarization, and prompt-injection screening.
-- PostgreSQL schema + migrations 0001–0005 with row-level security,
-  hybrid retrieval RPC, and a legacy-database upgrade script.
-- Stripe subscription billing wired for verified-webhook-only state
-  changes and server-side plan-limit enforcement.
-- Marketing website (static HTML/CSS/JS) with an interactive sample demo
-  and draft legal pages.
-- Verification: 89 unit tests; a real-PostgreSQL harness (39 checks:
-  fresh install, tenant isolation, roles, invites, backup/restore, legacy
-  upgrade) running in CI; Playwright E2E suite scaffolded for staging;
-  `npm audit` clean (0 vulnerabilities) with a CI gate.
-- Full documentation set: deployment, admin, API, architecture, security,
-  troubleshooting, known limitations, licence inventory, ownership
-  transfer checklist, and this sales package.
+Small teams answer the same questions repeatedly (returns, shipping,
+account help) across chat/email, while generic chatbots invent answers or
+need heavyweight enterprise contracts. Teams need grounded answers from
+*their* documents, visible sources, and a clean human handoff.
 
-**Deployment options:** Vercel + Supabase (recommended, documented), or
-the bundled Docker/Node server with a Supabase-compatible backend.
+## Capabilities & target users
 
-## Feature list
+- **Users:** e-commerce stores, SaaS products, agencies/operators,
+  support teams of 2–25+ (plan catalogue in code: Trial/Starter/
+  Professional/Business).
+- **Verified core:** workspaces/RBAC, agents, knowledge ingestion +
+  hybrid retrieval, cited answers + escalation, tickets/inbox, analytics,
+  usage + billing logic, REST API/webhook machinery, security controls,
+  migrations on real PostgreSQL, backup/restore, clean-room install.
+- **Implemented, operator-verification pending:** live AI quality, hosted
+  auth email flows, live Stripe, real SMTP, live connector stores/channels.
 
-- AI answers grounded in your knowledge, with per-answer citations
-- Human escalation → tickets with full conversation context
-- Knowledge ingestion: PDF, DOCX, TXT, Markdown, CSV, website URLs
-  (SSRF/robots/size protected)
-- Embeddable chat widget for any site (incl. WordPress/WooCommerce/
-  Shopify via the same snippet)
-- Team inbox, assignments, roles & permissions, email invitations
-- Analytics: resolved vs escalated, popular questions, usage per agent
-- Subscription plans (Trial/Starter/Professional/Business catalogue)
-  with server-side limits; Stripe checkout + customer portal
-- Multilingual responses (model-dependent)
-- Conversation summarization for long threads
-- Security: RLS tenant isolation, RBAC on every endpoint, hashed audit
-  trail, upload validation, distributed rate limiting, CSP headers
-- Data export & account/workspace deletion controls
+## Technology & deployment
 
-## Technical specifications
+React + TypeScript (Vite) · Node serverless handlers or standalone Node
+server · Supabase PostgreSQL/pgvector/Auth · Docker image · Vercel-ready.
+Self-hostable; keyless degraded/demo mode included.
 
-| Layer | Technology |
-|---|---|
-| Frontend | React 19, TypeScript, Vite 7, Tailwind CSS 4, lucide-react |
-| API | Node 22 serverless handlers (`api/*.js`), runnable via `scripts/server.mjs` |
-| Database/Auth | PostgreSQL 16 + pgvector via Supabase (Auth, PostgREST, RLS) |
-| AI | OpenAI / Anthropic / Gemini / OpenAI-compatible (fetch-based, streaming SSE) |
-| Billing | Stripe (API + webhooks, no SDK — HMAC verified in-repo) |
-| Tests | Vitest (89 tests), real-PostgreSQL harness (39 checks), Playwright (staging) |
-| CI | GitHub Actions: lint/typecheck/test/build, SQL parse, secret scan, dependency audit, Postgres verification |
-| Packaging | Dockerfile, docker-compose, install & release-archive scripts |
+## Deliverables
 
-## Financials disclosure
+Source archive (checksum-verified), migrations, tests + CI, manuals
+(user/admin/developer/API/buyer-install), due-diligence package, SBOM +
+third-party notices, demo seed, marketing site source. Personal accounts,
+credentials and third-party subscriptions are not included (buyer
+provisions their own). **Licence terms to be selected by the owner with
+counsel — no licence file ships yet.**
 
-**Pre-revenue.** No paying customers and no revenue history exist at the
-time of sale. Operating-cost estimates per plan are documented in
-`docs/COST_ANALYSIS.md`; the buyer sets final pricing. No valuation is
-claimed in this package — the seller sets the asking price.
+## Known limitations & demonstration
 
-## Verification status (honest)
-
-Verified by the seller with evidence (see `DUE_DILIGENCE.md`):
-database migrations & RLS on real PostgreSQL, backup/restore, legacy
-upgrade, unit/integration suites, production build, dependency audit,
-clean-room install rehearsal from the release archive.
-
-Credential-gated (buyer to verify after provisioning — code complete):
-hosted Supabase Auth email flows, live AI provider responses/evals,
-Stripe sandbox checkout round-trip, marketplace screenshots/video
-capture. Optional integrations (Shopify/Slack/WhatsApp) are
-framework-level and disclosed as such.
-
-## Reason for sale
-
-[Seller to complete — e.g., focus shift / portfolio reallocation.]
+Known limitations are disclosed in `docs/KNOWN_LIMITATIONS.md`; browser/
+Docker/hosted verification items are listed as BLOCKED (external) in
+`docs/PHASE_08_LEDGER.md`. Demonstrations: built-in marketing demo
+(static, labelled sample answers) + seeded fictional workspace
+(`docs/DEMO.md`). Screenshot/video production packages are prepared;
+capture/recording is pending a browser-capable environment
+(`docs/marketplace/SCREENSHOT_GALLERY.md`, `DEMO_VIDEO_SCRIPT.md`).

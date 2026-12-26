@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.0.0 — Phase 08: Commercial Source-Code Packaging & Buyer Handover (2026-12-26)
+
+Final commercial release. RC 1.0.0-rc.1 (Phase 07) promoted after the
+Phase 08 packaging pass; see `docs/PHASE_08_LEDGER.md` and
+`docs/FINAL_PRODUCT_READINESS_REPORT.md`.
+
+- Packaging: versioned source archive + buyer delivery package
+  (`scripts/build-buyer-package.sh`, SHA-256 manifest in
+  `docs/marketplace/PACKAGE_MANIFEST.md`); THIRD_PARTY_NOTICES generated
+  from the SBOM; license inventory refreshed.
+- Product/demo: fictional [DEMO] workspace seed + reset
+  (`supabase/demo/`, rehearsal-verified 10/10); one-command installers
+  (POSIX `--dev`, Windows `install.ps1`).
+- Fixes: migration 0011 — real PostgreSQL rejected every workspace
+  deletion through the last-owner guard cascade (P08-D1); verify-postgres
+  harness creation-time-defaults modelling fix (107/107 restored).
+- Docs: product specification, buyer installation guide, user/
+  administrator/developer manuals, API documentation package, technical
+  due-diligence package, ownership/license inventories, operating cost
+  model, acquisition framework, buyer FAQ/listing/presentation drafts,
+  demo-video production package, screenshot gallery manifest (capture
+  BLOCKED — no browser in seller sandbox; no mockups substituted),
+  final readiness report, roadmap.
+- Marketing: accuracy pass (hero claim, integrations section); pricing
+  verified against the in-code plan catalogue.
+- Status: pre-revenue product; hosted/browser/Docker/live verification
+  items remain BLOCKED-external as documented. No licence file ships —
+  owner selection required (flag F-08-01).
+
+
 ## Unreleased — Phase 07: Full End-to-End Acceptance & Production Release Verification (2026-12-26)
 
 Release candidate **1.0.0-rc.1** (acceptance-tested at `b34a589`; see

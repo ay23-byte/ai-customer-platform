@@ -2,11 +2,11 @@
   "bom_format": "ResolveAI custom JSON (SPDX-ecosystem aligned fields)",
   "spec_version": "1.0",
   "serial_number_note": "Regenerate with: npm run sbom",
-  "generated_at": "2026-12-26T09:03:24.088Z",
+  "generated_at": "2026-12-26T09:45:07.074Z",
   "generated_by": "scripts/generate-sbom.mjs",
   "application": {
     "name": "resolveai",
-    "version": "1.0.0-rc.1",
+    "version": "1.0.0",
     "runtime": "Node.js >=20",
     "lockfile_version": 3
   },

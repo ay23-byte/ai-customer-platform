@@ -1,6 +1,6 @@
 # Third-Party Notices — ResolveAI
 
-Generated from `docs/SOFTWARE_BILL_OF_MATERIALS.json` (application **resolveai 1.0.0-rc.1**; 395 components). Regenerate with `npm run sbom && node scripts/generate-notices.mjs`.
+Generated from `docs/SOFTWARE_BILL_OF_MATERIALS.json` (application **resolveai 1.0.0**; 395 components). Regenerate with `npm run sbom && node scripts/generate-notices.mjs`.
 
 ResolveAI's own source code is original work created for this product; ownership/licensing of the application itself is **not** asserted here — see `docs/ASSET_OWNERSHIP_INVENTORY.md` and `docs/LICENSE_INVENTORY.md`. No LICENSE file ships with the repository yet: the owner must choose licensing terms before commercial distribution (Phase 08 flag F-08-03).
 

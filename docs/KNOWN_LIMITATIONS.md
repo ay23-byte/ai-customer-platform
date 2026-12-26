@@ -161,3 +161,22 @@ for verification status). Items are ordered by buyer impact, not severity.
    the bundled compose Postgres profile is for migration rehearsal, not an
    app backend. `supabase start` (CLI) or a hosted project is required for
    a working deployment.
+
+## Phase 08 additions (2026-12-26)
+
+10. **Workspace deletion requires migrations ≥0011 on real PostgreSQL**
+    (pre-0011 databases reject workspace deletion via the last-owner
+    guard cascade — fixed by `0011_phase08_workspace_delete_guard.sql`;
+    verified as the authenticated owner role in the demo rehearsal).
+11. **No application LICENSE file ships yet** — the owner must select
+    licence terms with counsel before commercial distribution; third-party
+    notices/SBOM are provided (`THIRD_PARTY_NOTICES.md`). Brand/domain
+    ("ResolveAI") ownership status is likewise to be confirmed (F-08-04).
+12. **Screenshots and demo video are production-ready but not captured**
+    (no browser/recording capability in the seller sandbox): manifests in
+    `docs/marketplace/SCREENSHOT_GALLERY.md` / `DEMO_VIDEO_SCRIPT.md`.
+    The marketing site's imagery is labelled interface previews, not
+    screenshots.
+13. **Windows installer** (`scripts/install.ps1`) mirrors the POSIX flow
+    and is covered indirectly by the CI Windows leg for npm steps; it was
+    not executed under PowerShell in the seller sandbox.

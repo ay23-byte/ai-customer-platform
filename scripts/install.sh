@@ -44,7 +44,7 @@ cat <<'NEXT'
 Install complete. Next steps:
   1. Edit .env with your Supabase project values (+ optional AI/Stripe keys).
      See docs/DEPLOYMENT_GUIDE.md and docs/ADMIN_MANUAL.md.
-  2. Apply database migrations: supabase/migrations/0001..0010 (in order).
+  2. Apply database migrations: supabase/migrations/0001..0011 (in order).
   3. Run locally:  npm run dev        (hot reload, API adapter included)
      Or in Docker: docker compose up --build
      Or production Node server: node scripts/server.mjs  (after npm run build)
