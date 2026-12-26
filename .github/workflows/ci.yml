@@ -10,8 +10,15 @@ permissions:
 
 jobs:
   verify:
-    name: lint · typecheck · test · build
-    runs-on: ubuntu-latest
+    # Cross-platform gate (TASK 01.9): Windows + Linux both run the full
+    # lint/typecheck/test/build/audit sequence. macOS is covered by the
+    # POSIX/Linux paths + .nvmrc; a macOS runner is not spent on every PR.
+    name: lint · typecheck · test · build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,23 +35,31 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Dev server smoke (boots without .env; health + SPA respond)
+        shell: bash
+        run: |
+          # TASK 01.3 regression guard: fresh-clone start must not require .env.
+          npm run dev -- --port 5197 --host 127.0.0.1 > dev-smoke.log 2>&1 &
+          DEV_PID=$!
+          ok=""
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5197/api/health > health.json 2>/dev/null; then ok=1; break; fi
+            sleep 2
+          done
+          cat health.json 2>/dev/null || true
+          if [ -z "$ok" ] || ! grep -q '"database_configured":false' health.json; then
+            echo "::error::dev server did not come up cleanly without .env"; cat dev-smoke.log; kill $DEV_PID 2>/dev/null; exit 1
+          fi
+          curl -fsS http://127.0.0.1:5197/ > /dev/null || { echo "::error::SPA did not respond"; kill $DEV_PID 2>/dev/null; exit 1; }
+          kill $DEV_PID 2>/dev/null; wait $DEV_PID 2>/dev/null || true  # wait returns 143 on SIGTERM; not a failure under bash -e
+          echo "dev smoke OK (boots without .env)"
       - name: SQL syntax check (migrations parse)
+        shell: bash
         run: |
           pip install --quiet pglast
-          python3 - <<'PYEOF'
-          from pglast import parse_sql
-          import glob, sys
-          ok = True
-          for f in sorted(glob.glob("supabase/migrations/*.sql")):
-              try:
-                  parse_sql(open(f).read())
-                  print("OK  ", f)
-              except Exception as e:
-                  ok = False
-                  print("FAIL", f, str(e)[:300])
-          sys.exit(0 if ok else 1)
-          PYEOF
+          python3 scripts/check-sql.py
       - name: Secret scan (committed files)
+        shell: bash
         run: |
           # Fail if obvious private-key or service-role material lands in git.
           if git grep -nE "BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|SUPABASE_SERVICE_ROLE_KEY\s*=\s*eyJ|sk_live_[A-Za-z0-9]{16,}|rw_live_[a-f0-9]{32,}" -- . ':!docs' ':!tests' ':!*.md' ; then
@@ -73,5 +88,5 @@ jobs:
           curl -fsSL https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.0 | tar xz
           make -C pgvector-0.8.0 PG_CONFIG="$PG_CONFIG"
           make -C pgvector-0.8.0 install PG_CONFIG="$PG_CONFIG"
-      - name: Execute migrations + RLS/isolation checks (34 checks)
+      - name: Execute migrations + RLS/isolation + grants checks (scripts/verify-postgres.py)
         run: python3 scripts/verify-postgres.py

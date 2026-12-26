@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { buildSystemPrompt, retrieveChunks, tryEmbed, groundedness, screenInjection } from './rag.js';
 import { chatWithFallback, streamChat, estimateCostUsd } from './providers.js';
 import { recordUsage, assertAiAllowance } from '../usage.js';
@@ -47,6 +48,58 @@ export function buildPromptMessages({ system, summary = null, recent = [], quest
   return msgs;
 }
 
+// --- Message persistence (Phase 01 / TASK 01.4) ---------------------------
+// Normalizes everything before it touches the `messages` table:
+//   groundedness: number|{score} -> finite number clamped to [0,1], else null
+//     (column is numeric CHECK 0..1; objects/NaN previously caused
+//      "invalid input syntax for type numeric")
+//   citations:    non-array (incl. null) -> [] (column is NOT NULL jsonb)
+//   metadata:     non-object/array -> {}   (column is NOT NULL jsonb)
+// Retries are deduped via a metadata idempotency key scoped to
+// workspace+conversation+question within a 5-minute window. Insert errors
+// throw explicitly — a turn must never report success when its messages
+// were not saved.
+export function normalizeGroundedness(input) {
+  const score = (input && typeof input === 'object') ? input.score : input;
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null;
+  return Math.min(1, Math.max(0, score));
+}
+export function normalizeCitations(input) {
+  return Array.isArray(input) ? input.filter((c) => c && typeof c === 'object') : [];
+}
+export function normalizeMetadata(input) {
+  return (input && typeof input === 'object' && !Array.isArray(input)) ? input : {};
+}
+export function turnIdempotencyKey(workspaceId, conversationId, question) {
+  return createHash('sha256').update(`${workspaceId}:${conversationId}:${question}`).digest('hex').slice(0, 32);
+}
+
+export async function persistTurnMessages(db, { workspaceId, conversation, question, answer, groundedness: groundednessInput, citations, metadata = {}, injection = null }) {
+  if (!conversation?.id) throw new Error('message persistence failed: conversation is required');
+  if (!workspaceId) throw new Error('message persistence failed: workspaceId is required');
+  const idem = turnIdempotencyKey(workspaceId, conversation.id, question);
+  const since = new Date(Date.now() - 5 * 60_000).toISOString();
+  const { data: existing } = await db.from('messages').select('id')
+    .eq('workspace_id', workspaceId).eq('conversation_id', conversation.id)
+    .eq('metadata->>idem', idem).gte('created_at', since).limit(1).maybeSingle();
+  if (existing) return { deduped: true, idem };
+  const { error } = await db.from('messages').insert([
+    {
+      workspace_id: workspaceId, conversation_id: conversation.id, sender: 'customer', content: question,
+      citations: [],
+      metadata: { ...(injection?.flagged ? { injection_screen: injection } : {}), idem },
+    },
+    {
+      workspace_id: workspaceId, conversation_id: conversation.id, sender: 'ai', content: answer,
+      groundedness: normalizeGroundedness(groundednessInput),
+      citations: normalizeCitations(citations),
+      metadata: { ...normalizeMetadata(metadata), idem },
+    },
+  ]);
+  if (error) throw new Error(`message persistence failed: ${error.message || 'insert failed'}`);
+  return { deduped: false, idem };
+}
+
 /**
  * Core conversation turn, shared by the authenticated playground endpoint
  * and the public widget endpoint. `db` must be the SERVICE client here
@@ -70,6 +123,7 @@ export async function runChatTurn(opts) {
   let queryEmbedding = null;
   try { const e = await tryEmbed([question]); if (e.vectors) queryEmbedding = e.vectors[0]; } catch { /* keyword fallback */ }
   const chunks = await retrieveChunks(db, { workspaceId: workspace.id, query: question, queryEmbedding, limit: 5 });
+  const safeChunks = (Array.isArray(chunks) ? chunks : []).filter(Boolean); // tolerate malformed retrieval rows (no null derefs downstream)
   const injection = screenInjection(question);
   const humanRequested = wantsHuman(question);
 
@@ -91,51 +145,13 @@ export async function runChatTurn(opts) {
     conv = data;
   }
 
-  const persistMessages = async (answer, meta = {}) => {
-  const rawScore = meta.groundedness;
-
-  const score =
-    typeof rawScore === 'object' && rawScore !== null
-      ? rawScore.score
-      : rawScore;
-
-  const normalizedScore =
-    typeof score === 'number' && Number.isFinite(score)
-      ? score
-      : null;
-
-  const { error } = await db.from('messages').insert([
-    {
-      workspace_id: workspace.id,
-      conversation_id: conv.id,
-      sender: 'customer',
-      content: question,
-      confidence: null,
-      groundedness: null,
-      citations: [],
-      metadata: injection.flagged
-        ? { injection_screen: injection }
-        : {},
-    },
-    {
-      ...meta,
-      workspace_id: workspace.id,
-      conversation_id: conv.id,
-      sender: 'ai',
-      content: answer,
-      groundedness: normalizedScore,
-      citations: Array.isArray(meta.citations)
-        ? meta.citations
-        : [],
-      metadata: meta.metadata ?? {},
-    },
-  ]);
-
-  if (error) {
-    console.error('[chat] message persist failed', error.message);
-    throw error;
-  }
-};
+  const persistMessages = async (answer, meta = {}) => persistTurnMessages(db, {
+    workspaceId: workspace.id, conversation: conv, question, answer,
+    groundedness: meta.groundedness ?? null,
+    citations: meta.citations ?? [],
+    metadata: meta.metadata ?? {},
+    injection,
+  });
 
   const escalate = async (reason, answerText, extra = {}) => {
     const answer = `${answerText || fallbackMessage} I've opened a ticket for our support team with this conversation — you won't need to repeat yourself.`;
@@ -156,11 +172,11 @@ export async function runChatTurn(opts) {
   if (humanRequested) {
     return escalate('customer_requested_human', fallbackMessage);
   }
-  if (!chunks.length) {
+  if (!safeChunks.length) {
     return escalate('no_knowledge_retrieved', fallbackMessage, { groundedness: { score: 0, supported: false } });
   }
 
-  const system = buildSystemPrompt(agent, chunks);
+  const system = buildSystemPrompt(agent, safeChunks);
   const { older, recent } = splitHistory(history);
   let summary = null;
   if (older.length) {
@@ -186,8 +202,8 @@ export async function runChatTurn(opts) {
     answer = result.text; usage = result.usage; provider = result.provider; model = result.model; costUsd = result.costUsd;
   }
 
-  const g = groundedness(answer, chunks.map((c) => c.content));
-  const citations = chunks.map((c) => ({ chunk_id: c.id, source_id: c.knowledge_source_id, title: c.source_title || '' }));
+  const g = groundedness(answer, safeChunks.map((c) => c.content));
+  const citations = safeChunks.map((c) => ({ chunk_id: c.id, source_id: c.knowledge_source_id, title: c.source_title || '' }));
   const cost = costUsd ?? estimateCostUsd(provider, model, usage);
 
   await recordUsage(db, {
@@ -205,7 +221,7 @@ export async function runChatTurn(opts) {
   await persistMessages(answer, { groundedness: g.score, citations });
   await db.from('conversations').update({ status: 'ai_resolved', updated_at: new Date().toISOString() }).eq('id', conv.id);
   // bump source views (best effort, workspace-scoped)
-  const sourceIds = [...new Set(chunks.map((c) => c.knowledge_source_id).filter(Boolean))];
+  const sourceIds = [...new Set(safeChunks.map((c) => c.knowledge_source_id).filter(Boolean))];
   for (const sid of sourceIds) {
     const { data: src } = await db.from('knowledge_sources').select('views').eq('id', sid).eq('workspace_id', workspace.id).maybeSingle();
     if (src) await db.from('knowledge_sources').update({ views: Number(src.views || 0) + 1 }).eq('id', sid).eq('workspace_id', workspace.id);

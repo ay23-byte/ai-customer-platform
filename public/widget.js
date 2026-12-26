@@ -27,7 +27,7 @@
   try { conversationId = sessionStorage.getItem('resolveai.conversation_id'); } catch { conversationId = null; }
   function saveConversation() { try { if (conversationId) sessionStorage.setItem('resolveai.conversation_id', conversationId); } catch { /* storage unavailable */ } }
 
-  var cfg = { bot_name: 'Support', welcome_message: 'Hi! How can I help you today?', primary_color: '#7c3aed', theme: 'auto', suggested_questions: [], show_sources: true, logo_url: null };
+  var cfg = { bot_name: 'Support', welcome_message: 'Hi! How can I help you today?', primary_color: '#7c3aed', theme: 'auto', suggested_questions: [], show_sources: true, logo_url: null, launcher_position: 'bottom-right', enabled: true };
   var host = document.createElement('div');
   host.id = 'resolveai-widget-root';
   host.style.cssText = 'position:fixed;right:20px;bottom:20px;z-index:2147483000;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;';
@@ -54,7 +54,7 @@
     style.textContent =
       ':host{color-scheme:' + (dark ? 'dark' : 'light') + '}' +
       '.ra-bubble{width:56px;height:56px;border-radius:9999px;border:none;background:' + primary + ';color:#fff;font-size:24px;cursor:pointer;box-shadow:0 10px 25px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}' +
-      '.ra-panel{position:absolute;right:0;bottom:72px;width:min(380px,calc(100vw - 40px));height:min(560px,calc(100vh - 120px));border-radius:20px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.35);background:' + (dark ? '#111827' : '#ffffff') + ';color:' + (dark ? '#f9fafb' : '#111827') + '}' +
+      '.ra-panel{position:absolute;' + (cfg.launcher_position === 'bottom-left' ? 'left:0;' : 'right:0;') + 'bottom:72px;width:min(380px,calc(100vw - 40px));height:min(560px,calc(100vh - 120px));border-radius:20px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.35);background:' + (dark ? '#111827' : '#ffffff') + ';color:' + (dark ? '#f9fafb' : '#111827') + '}' +
       '.ra-panel.open{display:flex}' +
       '.ra-head{background:' + primary + ';color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center}' +
       '.ra-head img{width:34px;height:34px;border-radius:9999px;object-fit:cover;background:#fff}' +
@@ -124,6 +124,12 @@
   }
 
   function applyConfig() {
+    var leftSide = cfg.launcher_position === 'bottom-left';
+    host.style.left = leftSide ? '20px' : '';
+    host.style.right = leftSide ? '' : '20px';
+    host.style.bottom = '20px';
+    // kill-switch: operator disabled the widget -> render nothing at all
+    host.style.display = cfg.enabled === false ? 'none' : '';
     renderStyle();
     nameEl.textContent = cfg.bot_name;
     var img = panel.querySelector('.ra-head img');
@@ -218,7 +224,7 @@
     .then(function (d) {
       if (d && d.public_key) cfg = Object.assign(cfg, d);
       applyConfig();
-      addMsg('bot', cfg.welcome_message || 'Hi! How can I help you today?');
+      if (cfg.enabled !== false) addMsg('bot', cfg.welcome_message || 'Hi! How can I help you today?');
     })
     .catch(function () {
       applyConfig();

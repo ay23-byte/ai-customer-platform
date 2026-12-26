@@ -1,0 +1,11 @@
+# Normalize line endings: LF in repo, platform-native checkout handled by git.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.gif binary
+*.tar.gz binary
+*.tgz binary

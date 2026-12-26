@@ -14,7 +14,11 @@ async function listMine(req, res) {
   const { data: memberships, error } = await db.from('workspace_members')
     .select('role, workspace:workspaces(*)').eq('user_id', user.id).order('created_at', { ascending: true });
   if (error) throw error;
-  sendJson(res, 200, (memberships || []).map((m) => ({ ...m.workspace, role: m.role })));
+  const includeArchived = String(req.query?.include_archived || '') === '1';
+  const rows = (memberships || [])
+    .filter((m) => m.workspace && (includeArchived || !m.workspace.deleted_at))
+    .map((m) => ({ ...m.workspace, role: m.role }));
+  sendJson(res, 200, rows);
 }
 
 async function create(req, res) {
@@ -44,9 +48,12 @@ async function updateWorkspace(req, res) {
 async function deleteWorkspace(req, res) {
   const ctx = await requireWorkspace(req, { permission: 'workspace:delete' });
   const body = await readBody(req).catch(() => ({}));
-  if (body.confirm_name && body.confirm_name !== undefined) {
-    const { data: ws } = await ctx.db.from('workspaces').select('name').eq('id', ctx.workspaceId).maybeSingle();
-    if (ws && body.confirm_name !== ws.name) throw badRequest('confirm_name must exactly match the workspace name to delete it');
+  // Explicit confirmation is mandatory: the exact workspace name must be
+  // echoed back. (Previously the check only ran when a value was sent.)
+  const { data: ws } = await ctx.db.from('workspaces').select('name').eq('id', ctx.workspaceId).maybeSingle();
+  if (!ws) throw notFound('Workspace not found');
+  if (!body.confirm_name || body.confirm_name !== ws.name) {
+    throw badRequest('confirm_name must exactly match the workspace name to delete it');
   }
   await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'workspace.deleted', targetType: 'workspace', targetId: ctx.workspaceId });
   const { error } = await ctx.db.from('workspaces').delete().eq('id', ctx.workspaceId);
@@ -70,12 +77,28 @@ async function invite(req, res) {
   const role = optEnum(body, 'role', ROLES.filter((r) => r !== 'owner'), { fallback: 'agent' });
   const token = randomBytes(24).toString('hex');
   const expires = new Date(Date.now() + 7 * 24 * 3600_000).toISOString();
-  const { data, error } = await ctx.db.from('workspace_invites').insert({
+  const insertInvite = () => ctx.db.from('workspace_invites').insert({
     workspace_id: ctx.workspaceId, email, role,
     token_hash: sha256(token), expires_at: expires, created_by: ctx.user.id,
   }).select('id, email, role, expires_at').single();
+  let { data, error } = await insertInvite();
+  let replacedPending = false;
+  if (error && /invites_pending_uniq|duplicate key/i.test(error.message || '')) {
+    // A pending invite for this email already exists (DB partial-unique
+    // index is the backstop): cancel it and issue a fresh token instead
+    // of leaving two live tokens for the same person.
+    const nowIso = new Date().toISOString();
+    const { data: pend } = await ctx.db.from('workspace_invites').select('id')
+      .eq('workspace_id', ctx.workspaceId).ilike('email', email)
+      .is('accepted_at', null).is('cancelled_at', null);
+    for (const row of pend || []) {
+      await ctx.db.from('workspace_invites').update({ cancelled_at: nowIso }).eq('id', row.id);
+      replacedPending = true;
+    }
+    ({ data, error } = await insertInvite());
+  }
   if (error) throw error;
-  await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'member.invited', targetType: 'workspace_invite', targetId: data.id, metadata: { role } });
+  await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'member.invited', targetType: 'workspace_invite', targetId: data.id, metadata: { role, replaced_pending: replacedPending } });
   // Email delivery depends on the project's SMTP settings (Supabase Auth /
   // transactional provider). The invite row is created and the token is
   // returned to the inviting admin so it can be delivered out-of-band;
@@ -134,14 +157,82 @@ async function removeMember(req, res) {
   sendJson(res, 200, { removed: true });
 }
 
+async function listInvites(req, res) {
+  const ctx = await requireWorkspace(req, { permission: 'members:manage' });
+  const { data, error } = await ctx.db.from('workspace_invites')
+    .select('id, email, role, expires_at, accepted_at, cancelled_at, created_at, created_by')
+    .eq('workspace_id', ctx.workspaceId).order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  const now = Date.now();
+  sendJson(res, 200, (data || []).map((i) => ({
+    ...i,
+    status: i.accepted_at ? 'accepted' : i.cancelled_at ? 'cancelled' : new Date(i.expires_at).getTime() < now ? 'expired' : 'pending',
+  })));
+}
+
+async function cancelInvite(req, res) {
+  const ctx = await requireWorkspace(req, { permission: 'members:manage' });
+  const body = await readBody(req);
+  const id = reqUuid(body, 'id');
+  const { data, error } = await ctx.db.from('workspace_invites')
+    .update({ cancelled_at: new Date().toISOString() })
+    .eq('id', id).eq('workspace_id', ctx.workspaceId).is('accepted_at', null).is('cancelled_at', null)
+    .select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw notFound('Pending invite not found');
+  await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'member.invite_cancelled', targetType: 'workspace_invite', targetId: id });
+  sendJson(res, 200, { cancelled: true });
+}
+
+/** Atomic ownership transfer via SECURITY DEFINER RPC (promote-then-demote
+ * + owner_id + audit row in one transaction). Owner-only: gated here by
+ * the owner-only 'workspace:delete' permission and re-checked in SQL. */
+async function transferOwnership(req, res) {
+  const ctx = await requireWorkspace(req, { permission: 'workspace:delete' });
+  const body = await readBody(req);
+  const targetUserId = reqUuid(body, 'user_id');
+  const { data, error } = await ctx.db.rpc('transfer_workspace_ownership', {
+    p_workspace_id: ctx.workspaceId, p_new_owner_id: targetUserId,
+  });
+  if (error) throw badRequest(error.message || 'Ownership transfer failed');
+  sendJson(res, 200, data);
+}
+
+/** Self-service exit. Any member may leave; the last-owner guard trigger
+ * (and the RPC) refuse to strand the workspace. */
+async function leaveWorkspace(req, res) {
+  const ctx = await requireWorkspace(req);
+  const { error } = await ctx.db.rpc('leave_workspace', { p_workspace_id: ctx.workspaceId });
+  if (error) throw badRequest(error.message || 'Could not leave workspace');
+  sendJson(res, 200, { left: true });
+}
+
+async function archiveWorkspace(req, res, archive) {
+  const ctx = await requireWorkspace(req, { permission: 'workspace:update' });
+  const payload = archive
+    ? { deleted_at: new Date().toISOString() }
+    : { deleted_at: null };
+  const { data, error } = await ctx.db.from('workspaces').update(payload)
+    .eq('id', ctx.workspaceId).select().single();
+  if (error) throw error;
+  await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: archive ? 'workspace.archived' : 'workspace.restored', targetType: 'workspace', targetId: ctx.workspaceId });
+  sendJson(res, 200, data);
+}
+
 export default async function handler(req, res) {
   if (handleCors(req, res)) return;
   try {
     const action = req.query?.action || '';
     if (req.method === 'GET' && action === 'members') return await listMembers(req, res);
+    if (req.method === 'GET' && action === 'invites') return await listInvites(req, res);
     if (req.method === 'GET') return await listMine(req, res);
     if (req.method === 'POST' && action === 'accept-invite') return await acceptInvite(req, res);
     if (req.method === 'POST' && action === 'invite') return await invite(req, res);
+    if (req.method === 'POST' && action === 'invite-cancel') return await cancelInvite(req, res);
+    if (req.method === 'POST' && action === 'transfer-ownership') return await transferOwnership(req, res);
+    if (req.method === 'POST' && action === 'leave') return await leaveWorkspace(req, res);
+    if (req.method === 'POST' && action === 'archive') return await archiveWorkspace(req, res, true);
+    if (req.method === 'POST' && action === 'restore') return await archiveWorkspace(req, res, false);
     if (req.method === 'POST') return await create(req, res);
     if (req.method === 'PUT' && action === 'member') return await updateMemberRole(req, res);
     if (req.method === 'PUT') return await updateWorkspace(req, res);

@@ -1,6 +1,22 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap');
 @import "tailwindcss";
-@theme { --font-sans: 'Inter', ui-sans-system, system-ui, sans-serif; }
+/* Design tokens (TASK 03.2) — source of truth: docs/DESIGN_SYSTEM.md.
+   Brand: violet primary #7c3aed, deep-navy shell #050919, canvas #F4F5FA. */
+@theme {
+  --font-sans: 'Inter', ui-sans-system, system-ui, sans-serif;
+  --font-display: 'Sora', 'Inter', ui-sans-system, sans-serif;
+  --color-brand-50: #f5f3ff; --color-brand-100: #ede9fe; --color-brand-200: #ddd6fe;
+  --color-brand-300: #c4b5fd; --color-brand-400: #a78bfa; --color-brand-500: #8b5cf6;
+  --color-brand-600: #7c3aed; --color-brand-700: #6d28d9; --color-brand-800: #5b21b6;
+  --color-shell: #050919; --color-shell-soft: #0b1030;
+  --color-canvas: #f4f5fa;
+  --shadow-card: 0 1px 2px rgba(15,23,42,.05), 0 8px 24px -12px rgba(15,23,42,.12);
+  --shadow-pop: 0 24px 60px -12px rgba(15,23,42,.35);
+  --radius-card: 1.5rem;
+  --animate-pop: pop .18s ease-out both;
+}
+@keyframes pop { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+mark.ra-hl { background: #ede9fe; color: inherit; border-radius: 2px; padding: 0 1px; }
 body{font-family:'Inter',system-ui,sans-serif;background:#F4F5FA;color:#0F172A;}
 .font-display{font-family:'Sora',sans-serif;}
 ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:#CBD5E1;border-radius:99px}

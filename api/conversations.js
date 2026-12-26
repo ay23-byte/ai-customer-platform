@@ -1,6 +1,6 @@
 import { handleCors, sendJson, sendError, readBody, pagination, queryOf } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
-import { optEnum, optInt, optString, optUuid, reqUuid } from './_lib/validate.js';
+import { optEnum, optInt, optString, optUuid, reqUuid, sanitizeSearch } from './_lib/validate.js';
 import { logAudit } from './_lib/audit.js';
 
 const STATUSES = ['open', 'ai_resolved', 'escalated', 'in_progress', 'resolved', 'closed'];
@@ -13,12 +13,16 @@ export default async function handler(req, res) {
     if (req.method === 'GET') {
       const ctx = await requireWorkspace(req, { permission: 'conversations:read' });
       const { range } = pagination(q);
+      const SORTS = { recent: ['updated_at', false], newest: ['created_at', false], oldest: ['created_at', true] };
+      const [sortCol, sortAsc] = SORTS[q.sort] || SORTS.recent;
       let query = ctx.db.from('conversations').select('*, assignee:profiles!conversations_assigned_to_fkey(display_name, email)', { count: 'exact' })
-        .eq('workspace_id', ctx.workspaceId).order('updated_at', { ascending: false }).range(range[0], range[1]);
+        .eq('workspace_id', ctx.workspaceId).order(sortCol, { ascending: sortAsc }).order('id', { ascending: sortAsc }).range(range[0], range[1]);
       if (q.status) query = query.eq('status', q.status);
       if (q.priority) query = query.eq('priority', q.priority);
+      if (q.channel) query = query.eq('channel', q.channel);
       if (q.assigned_to) query = query.eq('assigned_to', q.assigned_to);
-      if (q.q) query = query.or(`subject.ilike.%${String(q.q).slice(0, 80)}%,customer_name.ilike.%${String(q.q).slice(0, 80)}%`);
+      const searchTerm = sanitizeSearch(q.q, 80);
+      if (searchTerm) query = query.or(`subject.ilike.%${searchTerm}%,customer_name.ilike.%${searchTerm}%`);
       const { data, error, count } = await query;
       if (error) throw error;
       return sendJson(res, 200, { items: data || [], total: count || 0 });

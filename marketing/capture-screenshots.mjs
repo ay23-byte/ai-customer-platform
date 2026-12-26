@@ -26,11 +26,12 @@ await mkdir(outDir, { recursive: true });
 const shots = [
   { name: 'login', path: '/', auth: false },
   { name: 'dashboard', path: '/', auth: true },
-  { name: 'knowledge', path: '/', auth: true, hash: '#/knowledge' },
-  { name: 'inbox', path: '/', auth: true, hash: '#/inbox' },
-  { name: 'analytics', path: '/', auth: true, hash: '#/analytics' },
-  { name: 'billing', path: '/', auth: true, hash: '#/billing' },
-  { name: 'widget-settings', path: '/', auth: true, hash: '#/widget' },
+  { name: 'demo-workspace', path: '/', auth: true, hash: '?view=demo' },
+  { name: 'knowledge', path: '/', auth: true, hash: '?view=knowledge' },
+  { name: 'inbox', path: '/', auth: true, hash: '?view=inbox' },
+  { name: 'analytics', path: '/', auth: true, hash: '?view=analytics' },
+  { name: 'billing', path: '/', auth: true, hash: '?view=billing' },
+  { name: 'widget-settings', path: '/', auth: true, hash: '?view=widget' },
 ];
 
 const browser = await chromium.launch();

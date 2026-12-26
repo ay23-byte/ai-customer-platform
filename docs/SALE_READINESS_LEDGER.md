@@ -24,6 +24,38 @@ merged to `main`; latest main CI run 51746889967 PASS. Environment holds
 | SALE-006 | Buyer-ready packaging | **Done** (Docker image build unverified — no Docker in sandbox) | Commit `3482561`: `scripts/server.mjs` smoke-tested (SPA/API/widget headers+CSP); Dockerfile + compose (YAML parse-validated; image build BLOCKED here, first buyer step); `scripts/package-release.sh` produced `resolveai-1.0.0.tar.gz` (228K, secret-check clean, SHA-256 recorded in session output); **clean-room rehearsal passed** — extracted archive → `install.sh` → 257 packages/0 vulns → tests → build → server 200 (rehearsal caught+fixed `.env.example` archive exclusion). Docs: ADMIN_MANUAL, TROUBLESHOOTING, KNOWN_LIMITATIONS, OWNERSHIP_TRANSFER, LICENSE_INVENTORY (247 pkgs). Version bumped to 1.0.0. |
 | SALE-007 | Marketplace sales package | **Drafts complete**; submission pending seller authorization | `docs/marketplace/`: LISTING (title/descriptions/features/specs), FLIPPA, SIDEPROJECTORS, ACQUIRE (eligibility caveat), BUYER_FAQ, DUE_DILIGENCE (evidence index + commands), DEMO_VIDEO_SCRIPT (75s shot list), SALE_TERMS (draft, REQUIRES COUNSEL). **Pre-revenue disclosed everywhere; no valuation/customers/revenue invented; asking-price fields left for seller.** Nothing submitted. Screenshots/video remain pre-listing captures (blocked in sandbox, script+script supplied). |
 
+| PHASE-03 | Professional frontend & UI/UX completion | **Substantially complete in-sandbox**; browser/staging evidence BLOCKED | 157/157 tests, 79/79 PG harness (0001–0008), lint/typecheck/build/audit clean; Playwright specs list (15) but execution BLOCKED (no browser/staging); hosted 0008 apply BLOCKED. `docs/PHASE_03_LEDGER.md` |
+
+## UI/UX mission overlay (2026-12-25, design-system pass)
+
+Primary reference: buyer-supplied dashboard screenshot described as dark
+navy sidebar, purple→magenta gradient branding, light-grey canvas, white
+rounded cards, purple/emerald charts. (No image file reached the sandbox;
+implemented against the written design system + existing shell tokens.)
+
+| # | Requirement | Status | Evidence |
+|---|-------------|--------|----------|
+| 1 | Preserve sidebar/hierarchy | Done — existing shell retained (slate-950 navy sidebar, violet→fuchsia logo gradient, `#F4F5FA` canvas, white rounded cards) | `src/App.tsx` |
+| 2 | Every nav item functional | Done — incl. `AI Agents` now deep-scrolls to the agents section and agents can be created in-page (`POST /api/agents` form in Team view); Demo Workspace added | `TeamSettings.tsx`, `App.tsx` |
+| 3 | Components wired to real APIs | Verified by audit — every view calls authenticated APIs; no mock data in production views | component audit (no Math.random/hard-coded identities found) |
+| 4 | Real workspace/user identity | Verified — workspace switcher + names from `/api/workspaces`; user from Supabase Auth (`display_name`/email) + membership role | `App.tsx` sidebar/header |
+| 5 | Real analytics calculations | Verified — `/api/stats` aggregates conversations/messages/usage/tickets in SQL-side JS over DB rows; groundedness labelled as heuristic, CSAT `—` when n=0 | `api/stats.js`, `Analytics.tsx` |
+| 6 | Loading/empty/error/success states | Verified present on Dashboard/Knowledge/Inbox/Tickets/Analytics/Billing/Widget (skeletons, error banners, empty states, toasts); new search/notifications/demo states follow same patterns | components |
+| 7 | Analytics layout preserved | Done — layout unchanged; knowledge bars switched to emerald gradient for purple/emerald pairing | `Analytics.tsx` |
+| 8 | Functional search (conversations/knowledge/invoices) | **Implemented** — header combobox, debounced real queries (`?q=` server-side for conversations/knowledge with new `sanitizeSearch` PostgREST-injection hardening; invoices filtered from billing payload), keyboard navigation, deep-links into Inbox/Knowledge/Billing with highlight+scroll | `App.tsx`, `api/_lib/validate.js`, `tests/search.test.js` (92/92 total) |
+| 9 | Notifications + account menus | **Implemented** — bell with escalated badge + dropdown (escalated conversations + open tickets, real APIs, empty/loading states); account dropdown (real identity/role, Profile & Security, Billing, Sign out) | `App.tsx` |
+| 10 | Consistent styling | Preserved — existing Tailwind token usage retained; new UI reuses it | — |
+| 11/12 | Labelled demo workspace, isolated | **Implemented** — `DemoWorkspace` view: synthetic dataset computed in-component, amber DEMO banner, SAMPLE nav chip, **zero API calls/writes** | `src/components/DemoWorkspace.tsx` |
+| 13 | Matching marketing website | Done (prior SALE-004); same violet→fuchsia identity; link check: Login/Register wired to app URL config | `marketing/` |
+| 14 | Security controls preserved | Done — no auth/RBAC/RLS paths weakened; search terms sanitized server-side; search/notifications use membership-scoped endpoints | `api/conversations.js`, `api/knowledge.js` |
+| 15 | Genuine screenshots | **BLOCKED in sandbox** (no browser binary; CDN not reachable) — capture fixed to real `?view=` routing + demo shot; visual-acceptance Playwright spec added (4 viewports × 8 views, overflow assertions + PNG capture) and listing-verified (9 tests). Pixel comparison vs reference BLOCKED until browser+staging available | `e2e/visual.e2e.ts`, `marketing/capture-screenshots.mjs` |
+
+Verification this pass: typecheck clean, lint 0 errors (any-warnings are
+pre-existing style debt, +27 from new shell code), unit tests 92/92,
+production build OK, dev-server smoke 200 (app + API health + marketing).
+Visual/responsive *execution* (Playwright at 4 widths) remains BLOCKED on
+browser + staging credentials — not claimed as verified.
+
 ## Evidence index
 
 - Real-PostgreSQL verification: `scripts/verify-postgres.py` (39/39, also a CI job: "postgres · migrations + RLS on real PostgreSQL").
@@ -40,7 +72,66 @@ Missing sandbox/staging credentials: `SUPABASE_*` (hosted auth + staging),
 Each maps to exactly one BLOCKED item above; all other work continues.
 
 ## Change log
+- 2026-12-26 — **Phase 03: Professional Frontend & UI/UX Completion**
+  (tasks 03.1–03.23). Full audit ledger `docs/PHASE_03_LEDGER.md` (35+
+  findings incl. 4 high-severity false-success/data-loss bugs fixed:
+  Inbox draft clearing, ticket note clearing, Bot Settings fake "Saved",
+  silent feature failures). Design system + URL-routed shell + every page
+  completed against real APIs (Dashboard/Inbox/Tickets/AgentsManager/
+  Knowledge/Playground streaming/Widget preview/Analytics/Integrations/
+  Team/Auth/Onboarding). Migration `0008` (ticket `pending`, widget
+  launcher position/enabled). Evidence: typecheck clean, lint 0 errors,
+  **157/157** tests (incl. 21 new jsdom component tests), build OK
+  (main chunk 671KB→519KB via lazy routes), audit 0 vulns, check-sql 8/8,
+  PostgreSQL harness **79/79** (0001–0008). BLOCKED unchanged: Playwright
+  execution + genuine screenshots (no browser/staging), hosted Supabase
+  0006–0008 apply + Auth/SMTP, live AI/Stripe. Docs: DESIGN_SYSTEM,
+  FRONTEND_ARCHITECTURE, UI_COMPONENT_GUIDE, ACCESSIBILITY_REPORT,
+  FRONTEND_TEST_REPORT, USER_GUIDE. Phase 04 recommendation:
+  per-agent analytics dimension + inbox internal notes API + hosted
+  verification sprint (see PHASE_03_LEDGER §3/§4).
 
+- 2026-12-26 — **Phase 02 (database/auth/multi-tenancy)** on PR #4 branch:
+  full schema audit → migration `0007` (guarded NOT NULL tenancy, legacy
+  timestamp repair, invite cancel + pending-unique, usage FK, indexes,
+  column least-privilege, transfer/leave RPCs, advisory-locked
+  last-owner guard, profile repair/email-sync); auth reset-flow fix +
+  friendly error mapping + resend confirmation; export eq()-bug fixed
+  (batched, secrets excluded), PUT /api/me profile management,
+  sole-owner-safe account deletion (409), invite list/cancel/replace,
+  archive/restore, required delete confirmation; stats.js SQL counts +
+  windowed fetches; backup/restore scripts (sandbox round-trip proven).
+  Evidence: **136/136** unit tests, **79/79** PostgreSQL harness
+  (fresh + legacy upgrade + backfill/re-run + restore isolation),
+  typecheck/lint/build/audit clean. Docs: `PHASE_02_LEDGER.md`,
+  `AUTHENTICATION_GUIDE.md`, `RBAC_PERMISSION_MATRIX.md`,
+  `MULTI_TENANT_ARCHITECTURE.md`, `BACKUP_AND_RECOVERY.md`.
+  BLOCKED (unchanged): hosted Supabase apply + real-JWT paths, hosted
+  Auth/SMTP execution, Playwright/screenshots, Docker build. Phase 02
+  is *substantially* complete in-sandbox; formal completion needs the
+  hosted evidence in `docs/PHASE_02_LEDGER.md` §4.
+- 2026-12-26 — **Phase 01 (consolidation & stabilization)** on PR #4 branch:
+  main merged (`8348629`, conflicts resolved losslessly); cross-platform
+  `.env` loading (`scripts/env-file.mjs`, dev boots with/without `.env` —
+  live-smoke-proven); chat persistence hardening (`persistTurnMessages`
+  normalizers + idempotency dedupe + explicit errors, 11 tests); reindex
+  utility refactored (`scripts/reindex-lib.mjs`, guarded `--workspace`/
+  `--confirm`, 11 tests); migration `0006` least-privilege grants (anon/
+  PUBLIC revoked, RLS untouched) with 10 new harness checks; `.env.example`
+  audit-complete; CI Windows matrix + `scripts/check-sql.py`. Evidence:
+  **119/119** unit tests, **49/49** PostgreSQL harness, typecheck clean,
+  lint 0 errors, build OK, `npm audit` 0 vulns. Full detail:
+  `docs/PHASE_01_LEDGER.md`. BLOCKED (unchanged): hosted Supabase/Stripe/AI/
+  email verification, Windows execution until first windows-latest CI run,
+  Docker image build, Playwright/screenshots (no browser/Docker in sandbox).
+  Phase 01 is *substantially* complete; Windows CI evidence attached
+  (runs `51902741586` + `51903200460`: windows-latest + ubuntu + postgres
+  all green, incl. no-`.env` dev-boot smoke on both OSes). Formal
+  completion still needs the hosted-0006 apply evidence on PR #4.
+- 2026-12-25 — UI/UX pass: real global search (+sanitizeSearch hardening),
+  notifications + account menus, demo workspace, agents deep-link + create
+  form, emerald analytics bars, visual E2E spec. 92/92 tests, lint 0 errors.
+  Visual execution/screenshots BLOCKED (no browser in sandbox).
 - 2026-12-25 — SALE-004/006/007 landed: marketing website (`f728cdc`),
   buyer packaging incl. clean-room install rehearsal (`3482561`),
   marketplace drafts (`docs/marketplace/`). Docker image build and

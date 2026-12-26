@@ -1,20 +1,183 @@
-import {useEffect,useState} from 'react'; import {Bot,MessageSquare,AlertTriangle,BookOpen,Sparkles,Zap,TrendingUp,Play,Plus,ShieldCheck} from 'lucide-react'; import {fmtDate,money,statusStyle} from '../lib/helpers'; import {apiFetch} from '../lib/api';
-export default function Dashboard({go,workspaceName,userLabel}:{go:(v:any)=>void,workspaceName?:string,userLabel?:string}){
- const [s,setS]=useState<any>(null); const [loading,setLoading]=useState(true);
- useEffect(()=>{apiFetch('/api/stats').then(r=>r.json()).then(setS).finally(()=>setLoading(false))},[]);
- if(loading) return <div className='p-8 grid gap-4'><div className='h-32 bg-white rounded-3xl animate-pulse'/><div className='grid md:grid-cols-4 gap-4'>{[1,2,3,4].map(i=><div key={i} className='h-28 bg-white rounded-3xl animate-pulse'/>)}</div></div>;
- if(!s) return <div className='p-8'>Could not load dashboard.</div>;
- const sub=s.subscription||{}; const usedMsgs=(s.usage?.ai_messages_period||sub.ai_messages_used||0); const inclMsgs=Number(s.usage?.included_messages||sub.included_messages||100); const over=Math.max(0,usedMsgs-inclMsgs); const bill=Number(sub.monthly_fee||0)+over*Number(sub.overage_rate||0); const pct=Math.min(100,Math.round(usedMsgs/Math.max(1,inclMsgs)*100)); const max=Math.max(1,...(s.days||[]).map((d:any)=>(d.conversations??d.count??0)));
- const kpis=[{label:'Conversations',value:s.total_conversations,sub:'all channels',icon:MessageSquare,c:'bg-violet-100 text-violet-700'},{label:'AI resolution rate',value:s.resolution_rate+'%',sub:`${s.ai_resolved} solved without staff`,icon:Bot,c:'bg-emerald-100 text-emerald-700'},{label:'Needs human help',value:s.escalated,sub:'escalated tickets',icon:AlertTriangle,c:'bg-rose-100 text-rose-700'},{label:'Avg groundedness',value:(s.avg_groundedness==null||s.avg_groundedness===undefined)?'—':Math.round(s.avg_groundedness*100)+'%',sub:`CSAT ${s.csat??'—'}/5 · ${s.avg_first_response_seconds==null?'no replies yet':'first reply ~'+s.avg_first_response_seconds+'s'}`,icon:Sparkles,c:'bg-amber-100 text-amber-700'}];
- return <div className='p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto'>
-  <div className='flex flex-wrap items-end justify-between gap-4'><div><p className='text-xs font-bold tracking-[.18em] text-violet-600 uppercase'>{workspaceName||'Workspace'} · Support workspace</p><h1 className='font-display text-3xl sm:text-4xl font-bold mt-1'>Good morning{userLabel?`, ${userLabel.split('@')[0]}`:''} 👋</h1><p className='text-slate-500 mt-1'>Your AI agent handled customers while you slept. Here's what needs you.</p></div><div className='flex gap-2'><button onClick={()=>go('knowledge')} className='flex items-center gap-2 bg-white ring-1 ring-slate-200 px-4 py-2.5 rounded-xl font-semibold text-sm'><Plus size={16}/> Add knowledge</button><button onClick={()=>go('playground')} className='flex items-center gap-2 bg-violet-600 hover:bg-violet-700 text-white px-4 py-2.5 rounded-xl font-semibold text-sm shadow-lg shadow-violet-200'><Play size={16}/> Test chatbot</button></div></div>
-  <div className='grid grid-cols-2 lg:grid-cols-4 gap-4'>{kpis.map(k=><div key={k.label} className='bg-white rounded-3xl p-5 ring-1 ring-slate-100 shadow-sm'><div className={`w-10 h-10 rounded-2xl grid place-items-center ${k.c}`}><k.icon size={19}/></div><div className='text-2xl sm:text-3xl font-display font-bold mt-3'>{k.value}</div><div className='font-semibold text-sm mt-1'>{k.label}</div><div className='text-xs text-slate-500 mt-0.5'>{k.sub}</div></div>)}</div>
-  <div className='grid lg:grid-cols-3 gap-5'>
-   <div className='lg:col-span-2 bg-white rounded-3xl ring-1 ring-slate-100 p-5 shadow-sm'><div className='flex justify-between items-start'><div><h3 className='font-display font-bold'>Conversation volume</h3><p className='text-xs text-slate-500'>Last 14 days · all channels</p></div><span className='text-xs bg-emerald-50 text-emerald-700 px-2 py-1 rounded-full font-bold flex gap-1'><TrendingUp size={13}/> Live from inbox</span></div><div className='flex items-end gap-1.5 h-44 mt-6'>{s.days.map((d:any,i:number)=><div key={i} className='flex-1 flex flex-col items-center gap-2'><div className='w-full flex flex-col justify-end h-36'><div title={`${d.conversations??d.count??0} conversations`} className='w-full rounded-t-lg bg-gradient-to-t from-violet-600 to-fuchsia-400 min-h-[6px]' style={{height:`${Math.max(8,((d.conversations??d.count??0)/max)*100)}%`}}/></div><span className='text-[9px] text-slate-400 hidden sm:block'>{d.label}</span></div>)}</div><div className='flex gap-4 text-xs text-slate-500 mt-2'><span className='flex items-center gap-1'><span className='w-2 h-2 bg-violet-500 rounded-full'/> Conversations</span><span>{s.total_conversations} total in workspace</span></div></div>
-   <div className='rounded-3xl p-5 text-white bg-gradient-to-br from-slate-950 via-violet-950 to-fuchsia-900 shadow-xl relative overflow-hidden'><div className='absolute -right-8 -top-8 w-40 h-40 bg-fuchsia-500/30 rounded-full blur-3xl'/><div className='relative'><div className='flex justify-between'><span className='text-xs font-bold bg-white/10 px-2 py-1 rounded-full'>{sub.plan_name} plan</span><Zap className='text-amber-300'/></div><h3 className='font-display text-xl font-bold mt-4'>Usage & billing estimate</h3><p className='text-white/70 text-sm mt-1'>{sub.current_period_end?('Current period ends '+new Date(sub.current_period_end).toLocaleDateString()):'Usage-based estimate — final amounts come from billing-provider invoices'}</p><div className='mt-5'><div className='flex justify-between text-sm'><span>{Number(usedMsgs).toLocaleString()} AI messages</span><span>{Number(inclMsgs).toLocaleString()} included</span></div><div className='h-2.5 bg-white/15 rounded-full mt-2 overflow-hidden'><div className='h-full bg-gradient-to-r from-amber-300 to-fuchsia-400 rounded-full' style={{width:pct+'%'}}/></div><p className='text-xs text-white/60 mt-2'>{over>0?`${over.toLocaleString()} overage × ${money(sub.overage_rate)}`:'Within included quota'}</p></div><div className='bg-white/10 rounded-2xl p-4 mt-5 space-y-2 text-sm'><div className='flex justify-between'><span>Subscription</span><b>{money(sub.monthly_fee)}</b></div><div className='flex justify-between'><span>Usage fees</span><b>{money(over*Number(sub.overage_rate||0))}</b></div><div className='border-t border-white/15 pt-2 flex justify-between text-base'><span>Estimated total</span><b>{money(bill)}</b></div></div><button onClick={()=>go('billing')} className='w-full mt-4 bg-white text-slate-950 font-bold py-2.5 rounded-xl text-sm'>View billing →</button></div></div>
-  </div>
-  <div className='grid lg:grid-cols-3 gap-5'>
-   <div className='lg:col-span-2 bg-white rounded-3xl ring-1 ring-slate-100 shadow-sm overflow-hidden'><div className='p-5 flex justify-between'><h3 className='font-display font-bold'>Recent conversations</h3><button onClick={()=>go('inbox')} className='text-violet-600 text-sm font-bold'>Open inbox →</button></div><div className='divide-y'>{s.recent.map((c:any)=><button key={c.id} onClick={()=>go('inbox')} className='w-full text-left px-5 py-3.5 hover:bg-slate-50 flex items-center gap-3'><div className='w-9 h-9 rounded-full bg-violet-100 text-violet-700 grid place-items-center font-bold text-xs'>{c.customer_name?.slice(0,2).toUpperCase()}</div><div className='flex-1 min-w-0'><div className='font-semibold text-sm truncate'>{c.subject}</div><div className='text-xs text-slate-500'>{c.customer_name} · {c.channel} · {fmtDate(c.updated_at)}</div></div><span className={`text-[11px] font-bold px-2 py-1 rounded-full ring-1 ${statusStyle(c.status)}`}>{c.status.replace('_',' ')}</span></button>)}</div></div>
-   <div className='space-y-5'><div className='bg-white rounded-3xl ring-1 ring-slate-100 p-5 shadow-sm'><h3 className='font-display font-bold flex gap-2 items-center'><BookOpen size={18} className='text-violet-600'/> Knowledge health</h3><div className='grid grid-cols-3 gap-3 mt-4 text-center'><div className='bg-slate-50 rounded-2xl p-3'><div className='font-display font-bold text-xl'>{s.knowledge_count}</div><div className='text-[11px] text-slate-500'>Sources</div></div><div className='bg-slate-50 rounded-2xl p-3'><div className='font-display font-bold text-xl'>{s.total_chunks}</div><div className='text-[11px] text-slate-500'>Chunks</div></div><div className='bg-slate-50 rounded-2xl p-3'><div className='font-display font-bold text-xl'>{s.active_knowledge}</div><div className='text-[11px] text-slate-500'>Live</div></div></div><button onClick={()=>go('knowledge')} className='w-full mt-4 border border-dashed border-violet-300 text-violet-700 font-bold text-sm py-2.5 rounded-xl'>+ Train new content</button></div><div className='bg-amber-50 ring-1 ring-amber-100 rounded-3xl p-5'><h3 className='font-bold flex gap-2'><ShieldCheck className='text-amber-600'/> Escalation rule active</h3><p className='text-sm text-amber-800/80 mt-2'>Chats the AI cannot ground in your knowledge — or where a customer asks for a human — auto-route to staff with the full transcript.</p><button onClick={()=>go('settings')} className='text-sm font-bold text-amber-800 mt-3'>Tune threshold →</button></div></div>
-  </div>
- </div>}
+import { useEffect, useState } from 'react';
+import { ArrowRight, BookOpen, Bot, CheckCircle2, Circle, Code2, Inbox, Layers, MessagesSquare, PlayCircle, Star, Ticket, Timer, TrendingUp, TriangleAlert } from 'lucide-react';
+import { apiJson } from '../lib/api';
+import { ErrorState, Select, Skeleton } from './ui';
+import { toastError } from '../lib/toast';
+import { statusStyle } from '../lib/helpers';
+import type { Go } from '../App';
+
+function greeting(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
+export default function Dashboard({ go, workspaceName, userLabel }: { go: Go; workspaceName?: string; userLabel?: string }) {
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [days, setDays] = useState(30);
+
+  const load = () => {
+    apiJson<any>(`/api/stats?days=${days}`)
+      .then(setData)
+      .catch((e) => { setError(e?.message || 'Could not load dashboard'); toastError(e); });
+  };
+  useEffect(() => { load(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [days]);
+
+  if (error && !data) return <ErrorState message={`Dashboard unavailable: ${error}`} onRetry={() => { setData(null); setError(''); load(); }} />;
+  if (!data) return (
+    <div className='p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-4' aria-busy='true'>
+      <Skeleton className='h-10 w-64' />
+      <div className='grid grid-cols-2 lg:grid-cols-4 gap-4'>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className='h-28' />)}</div>
+      <Skeleton className='h-72' />
+    </div>
+  );
+
+  const series: any[] = Array.isArray(data.days) ? data.days : [];
+  const maxSeries = Math.max(1, ...series.map((d) => d.conversations || 0));
+  const channels: [string, number][] = (Object.entries(data.channels || {}) as [string, number][]).sort((a, b) => Number(b[1]) - Number(a[1]));
+  const maxChannel = Math.max(1, ...channels.map(([, v]) => Number(v)));
+  const firstName = (userLabel || '').split('@')[0].split(/[.\s_]+/).filter(Boolean)[0] || '';
+
+  const kpi = (label: string, value: React.ReactNode, sub: string, icon: React.ReactNode, tip: string) => (
+    <div className='bg-white rounded-3xl ring-1 ring-slate-100 shadow-sm p-4 sm:p-5' title={tip}>
+      <div className='flex items-start justify-between'><span className='text-xs font-bold uppercase tracking-wide text-slate-400'>{label}</span><span className='text-violet-600' aria-hidden='true'>{icon}</span></div>
+      <div className='font-display text-2xl sm:text-3xl font-bold mt-1'>{value}</div>
+      <div className='text-xs text-slate-500 mt-1'>{sub}</div>
+    </div>
+  );
+
+  const checklist = [
+    { done: (data.knowledge_count || 0) > 0, label: 'Add your first knowledge source', view: 'knowledge', cta: 'Open Knowledge Base' },
+    { done: (data.total_conversations || 0) > 0, label: 'Receive a first conversation (widget or playground)', view: 'playground', cta: 'Test in Playground' },
+    { done: (data.ai_resolved || 0) > 0, label: 'Let the AI resolve a conversation', view: 'playground', cta: 'Ask a test question' },
+    { done: false, label: 'Embed the widget on your website', view: 'widget', cta: 'Get the install snippet' },
+  ];
+
+  return (
+    <div className='p-4 sm:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6'>
+      <div className='flex flex-wrap items-end justify-between gap-3'>
+        <div>
+          <h1 className='font-display text-2xl sm:text-3xl font-bold'>{greeting()}{firstName ? `, ${firstName}` : ''}</h1>
+          <p className='text-slate-500 mt-1'>{workspaceName ? `${workspaceName} · ` : ''}Here is how your support is performing. Totals are all-time; the trend and usage cover the selected period.</p>
+        </div>
+        <label className='flex items-center gap-2 text-sm font-semibold text-slate-600'>
+          Period
+          <Select aria-label='Dashboard period' value={days} onChange={(e) => { setData(null); setDays(Number(e.target.value)); }} className='!w-auto mt-0'>
+            <option value={7}>Last 7 days</option>
+            <option value={30}>Last 30 days</option>
+            <option value={90}>Last 90 days</option>
+          </Select>
+        </label>
+      </div>
+
+      <div className='grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4'>
+        {kpi('Conversations', data.total_conversations ?? '—', 'all time', <MessagesSquare size={18} />, 'Total conversations in this workspace (all time)')}
+        {kpi('AI-resolved', data.ai_resolved ?? '—', data.total_conversations ? `${Math.round(((data.ai_resolved || 0) / data.total_conversations) * 100)}% of all conversations` : 'no conversations yet', <Bot size={18} />, 'Conversations resolved by the AI without human takeover (all time)')}
+        {kpi('Escalated', data.escalated ?? '—', 'need human attention', <TriangleAlert size={18} />, 'Conversations the AI escalated to staff (all time). Open the Inbox to work them.')}
+        {kpi('Open tickets', data.open_tickets ?? '—', 'open or in progress', <Ticket size={18} />, 'Tickets currently open or in progress')}
+        {kpi('Avg first response', data.avg_first_response_seconds == null ? '—' : data.avg_first_response_seconds < 60 ? `${data.avg_first_response_seconds}s` : `${Math.round(data.avg_first_response_seconds / 60)}m`, data.avg_first_response_seconds == null ? 'no measurable response yet' : `in selected period`, <Timer size={18} />, 'Average time from first customer message to first AI or agent reply, sampled from conversations in the period')}
+        {kpi('Resolution rate', data.total_conversations ? `${data.resolution_rate}%` : '—', 'AI-resolved + resolved, all time', <TrendingUp size={18} />, 'Share of all conversations resolved (by AI or staff)')}
+        {kpi('CSAT', data.csat_n > 0 ? `${data.csat}/5` : '—', data.csat_n > 0 ? `from ${data.csat_n} ratings` : 'no ratings collected yet', <Star size={18} />, 'Customer satisfaction average — shown only when visitors actually rate conversations')}
+        {kpi('Knowledge sources', `${data.active_knowledge ?? 0}/${data.knowledge_count ?? 0}`, `${data.total_chunks ?? 0} chunks indexed`, <BookOpen size={18} />, 'Active / total knowledge sources and total indexed chunks')}
+      </div>
+
+      <div className='grid lg:grid-cols-[1fr_340px] gap-5 items-start'>
+        <section className='bg-white rounded-3xl ring-1 ring-slate-100 shadow-sm p-5' aria-labelledby='dash-trend'>
+          <h2 id='dash-trend' className='font-display font-bold'>Conversation volume</h2>
+          <p className='text-xs text-slate-400 mt-0.5'>New conversations per day (violet) and escalations that day (rose)</p>
+          {series.length === 0 ? <p className='text-sm text-slate-500 mt-6'>No conversation data for this period yet.</p> : (
+            <>
+              <div className='flex items-end gap-1 h-44 mt-5 overflow-x-auto no-scrollbar' role='img' aria-label={`Bar chart of new conversations per day over the last ${days} days. Peak ${maxSeries} on a single day. A data table follows.`}>
+                {series.map((d) => (
+                  <div key={d.date} className='flex-1 min-w-[14px] flex flex-col items-center justify-end h-full group' title={`${d.label}: ${d.conversations} conversations, ${d.escalated} escalated`}>
+                    <div className='w-full flex items-end justify-center gap-px h-full'>
+                      <div className='w-2 rounded-t bg-gradient-to-t from-violet-600 to-fuchsia-400' style={{ height: `${Math.max(d.conversations ? 3 : 0, (d.conversations / maxSeries) * 100)}%` }} />
+                      {d.escalated > 0 && <div className='w-1.5 rounded-t bg-rose-500' style={{ height: `${Math.max(3, (d.escalated / maxSeries) * 100)}%` }} />}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className='flex justify-between text-[10px] text-slate-400 mt-1'><span>{series[0]?.label}</span><span>{series[series.length - 1]?.label}</span></div>
+              <details className='mt-3'>
+                <summary className='text-xs font-bold text-violet-700 cursor-pointer'>Chart data as a table</summary>
+                <div className='overflow-x-auto mt-2 max-h-48 overflow-y-auto'>
+                  <table className='w-full text-xs'><thead><tr className='text-left text-slate-400'><th className='py-1 pr-3'>Date</th><th className='pr-3'>Conversations</th><th>Escalated</th></tr></thead>
+                    <tbody>{series.map((d) => <tr key={d.date} className='border-t border-slate-100'><td className='py-1 pr-3'>{d.label}</td><td className='pr-3'>{d.conversations}</td><td>{d.escalated}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </details>
+            </>
+          )}
+          <div className='grid sm:grid-cols-2 gap-5 mt-6'>
+            <div>
+              <h3 className='font-bold text-sm flex items-center gap-2'><Layers size={15} className='text-violet-600' /> Channels (period)</h3>
+              {channels.length === 0 ? <p className='text-sm text-slate-500 mt-2'>No channel data in this period.</p> : channels.map(([name, v]) => (
+                <div key={name} className='mt-2.5' title={`${name}: ${v} conversations`}>
+                  <div className='flex justify-between text-xs'><span className='font-semibold capitalize'>{name}</span><span className='text-slate-400'>{v}</span></div>
+                  <div className='h-2 bg-slate-100 rounded-full mt-1 overflow-hidden'><div className='h-full bg-violet-500 rounded-full' style={{ width: `${(Number(v) / maxChannel) * 100}%` }} /></div>
+                </div>
+              ))}
+            </div>
+            <div>
+              <h3 className='font-bold text-sm flex items-center gap-2'><BookOpen size={15} className='text-emerald-600' /> Most-used knowledge</h3>
+              {(data.top_knowledge || []).length === 0 ? <p className='text-sm text-slate-500 mt-2'>The AI has not cited any source in this period yet.</p> : (data.top_knowledge || []).map((k: any) => (
+                <button key={k.id} onClick={() => go('knowledge', { kb: k.id })} className='w-full flex justify-between gap-2 text-left mt-2.5 text-sm hover:bg-slate-50 rounded-lg px-1 py-0.5' title='Open this source in the Knowledge Base'>
+                  <span className='truncate font-medium'>{k.title}</span><span className='text-xs text-slate-400 shrink-0'>{k.views || 0} uses</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <div className='space-y-5'>
+          <section className='bg-white rounded-3xl ring-1 ring-slate-100 shadow-sm p-5' aria-labelledby='dash-recent'>
+            <h2 id='dash-recent' className='font-display font-bold flex items-center justify-between'>Recent conversations
+              <button onClick={() => go('inbox')} className='text-xs font-bold text-violet-700 hover:underline flex items-center gap-1'>Open inbox <ArrowRight size={12} /></button>
+            </h2>
+            {(data.recent || []).length === 0 ? <p className='text-sm text-slate-500 mt-3'>No conversations yet. Test your agent in the Playground or embed the widget.</p> : (
+              <ul className='mt-2 divide-y divide-slate-50'>
+                {(data.recent || []).slice(0, 6).map((c: any) => (
+                  <li key={c.id}>
+                    <button onClick={() => go('inbox', { conv: c.id })} className='w-full text-left py-2.5 hover:bg-slate-50 rounded-lg px-1' title='Open in Inbox'>
+                      <span className='flex items-center gap-2'><span className='text-sm font-semibold truncate flex-1'>{c.subject || 'Conversation'}</span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ring-1 capitalize ${statusStyle(c.status || '')}`}>{(c.status || '').replace('_', ' ')}</span></span>
+                      <span className='block text-xs text-slate-400 truncate mt-0.5'>{c.customer_name || ''} · {c.channel || ''} · {c.updated_at ? new Date(c.updated_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : ''}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className='bg-white rounded-3xl ring-1 ring-slate-100 shadow-sm p-5' aria-labelledby='dash-start'>
+            <h2 id='dash-start' className='font-display font-bold'>Getting started</h2>
+            <ul className='mt-3 space-y-3'>
+              {checklist.map((c) => (
+                <li key={c.label} className='flex items-start gap-2.5'>
+                  {c.done ? <CheckCircle2 size={18} className='text-emerald-500 shrink-0 mt-0.5' /> : <Circle size={18} className='text-slate-300 shrink-0 mt-0.5' />}
+                  <div className='min-w-0 flex-1'>
+                    <p className={`text-sm font-semibold ${c.done ? 'text-slate-400 line-through' : 'text-slate-800'}`}>{c.label}</p>
+                    {!c.done && <button onClick={() => go(c.view)} className='text-xs font-bold text-violet-700 hover:underline mt-0.5'>{c.cta} →</button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className='bg-gradient-to-br from-violet-600 to-fuchsia-600 rounded-3xl text-white p-5 shadow-lg shadow-violet-600/20' aria-labelledby='dash-quick'>
+            <h2 id='dash-quick' className='font-display font-bold flex items-center gap-2'><PlayCircle size={18} /> Quick actions</h2>
+            <div className='grid grid-cols-2 gap-2 mt-3'>
+              <button onClick={() => go('inbox')} className='bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2.5 text-sm font-bold flex items-center gap-2'><Inbox size={15} /> Inbox</button>
+              <button onClick={() => go('knowledge')} className='bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2.5 text-sm font-bold flex items-center gap-2'><BookOpen size={15} /> Add knowledge</button>
+              <button onClick={() => go('playground')} className='bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2.5 text-sm font-bold flex items-center gap-2'><Bot size={15} /> Test AI</button>
+              <button onClick={() => go('widget')} className='bg-white/15 hover:bg-white/25 rounded-xl px-3 py-2.5 text-sm font-bold flex items-center gap-2'><Code2 size={15} /> Widget</button>
+            </div>
+            <p className='text-xs text-white/70 mt-3'>AI messages in period: {data.usage?.ai_messages_period ?? 0} · est. provider cost: ${Number(data.usage?.estimated_cost_usd || 0).toFixed(4)}</p>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

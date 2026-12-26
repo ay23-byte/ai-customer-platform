@@ -18,18 +18,31 @@ export default async function handler(req, res) {
     const days = Math.min(90, Math.max(1, parseInt(q.days || '14', 10) || 14));
     const since = new Date(Date.now() - (days - 1) * 86400_000).toISOString().slice(0, 10);
 
-    const [conv, msgs, usage, sub, kb, tickets] = await Promise.all([
-      db.from('conversations').select('id, status, satisfaction, channel, created_at, updated_at').eq('workspace_id', ws).order('updated_at', { ascending: false }).limit(5000),
-      db.from('messages').select('sender, groundedness, created_at, conversation_id').eq('workspace_id', ws).order('created_at', { ascending: true }).limit(10000),
+    // Bounded, windowed reads (TASK 02.9): status totals come from exact
+    // COUNT queries (no 5000-row truncation distortion), series/channel/
+    // satisfaction rows are limited to the requested window, and the
+    // recent/escalated lists are small dedicated queries.
+    const sinceIso = new Date(`${since}T00:00:00.000Z`).toISOString();
+    const STATUSES = ['open', 'ai_resolved', 'escalated', 'in_progress', 'resolved', 'closed'];
+    const statusCount = (s) => db.from('conversations').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('status', s);
+    const ticketCount = (s) => db.from('tickets').select('id', { count: 'exact', head: true }).eq('workspace_id', ws).eq('status', s);
+    const [conv, msgs, usage, sub, kb, recentRes, escRes, openT, inProgT, ...statusCounts] = await Promise.all([
+      db.from('conversations').select('id, status, satisfaction, channel, created_at, updated_at').eq('workspace_id', ws).gte('created_at', sinceIso).limit(5000),
+      db.from('messages').select('sender, groundedness, created_at, conversation_id').eq('workspace_id', ws).gte('created_at', sinceIso).order('created_at', { ascending: true }).limit(10000),
       db.from('usage_events').select('type, quantity, prompt_tokens, completion_tokens, estimated_cost_usd, created_at').eq('workspace_id', ws).gte('created_at', await periodStartFor((await db.from('subscriptions').select('current_period_start, created_at').eq('workspace_id', ws).maybeSingle()).data || undefined)).limit(10000),
       db.from('subscriptions').select('*').eq('workspace_id', ws).maybeSingle(),
       db.from('knowledge_sources').select('id, title, views, is_active, chunks_count').eq('workspace_id', ws),
-      db.from('tickets').select('status, priority, created_at, resolved_at').eq('workspace_id', ws).limit(5000),
+      db.from('conversations').select('id, status, subject, customer_name, channel, created_at, updated_at').eq('workspace_id', ws).order('updated_at', { ascending: false }).limit(6),
+      db.from('conversations').select('id, status, subject, customer_name, channel, created_at, updated_at').eq('workspace_id', ws).eq('status', 'escalated').order('updated_at', { ascending: false }).limit(5),
+      ticketCount('open'),
+      ticketCount('in_progress'),
+      ...STATUSES.map(statusCount),
     ]);
 
     const conversations = conv.data || [];
     const byStatus = {};
-    for (const c of conversations) byStatus[c.status] = (byStatus[c.status] || 0) + 1;
+    STATUSES.forEach((s, i) => { byStatus[s] = statusCounts[i]?.count || 0; });
+    const totalConversations = STATUSES.reduce((a, s) => a + byStatus[s], 0);
     const resolved = (byStatus.ai_resolved || 0) + (byStatus.resolved || 0);
     const sats = conversations.filter((c) => c.satisfaction).map((c) => Number(c.satisfaction));
 
@@ -77,7 +90,7 @@ export default async function handler(req, res) {
       escalations_period: usageEvents.filter((u) => u.type === 'escalation').length,
     };
 
-    const openTickets = (tickets.data || []).filter((t) => ['open', 'in_progress'].includes(t.status)).length;
+    const openTickets = (openT.count || 0) + (inProgT.count || 0);
 
     if (q.format === 'csv') {
       const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
@@ -90,13 +103,13 @@ export default async function handler(req, res) {
 
     return sendJson(res, 200, {
       workspace_id: ws,
-      total_conversations: conversations.length,
+      total_conversations: totalConversations,
       by_status: byStatus,
       ai_resolved: byStatus.ai_resolved || 0,
       escalated: byStatus.escalated || 0,
       in_progress: byStatus.in_progress || 0,
       open_tickets: openTickets,
-      resolution_rate: conversations.length ? Math.round((resolved / conversations.length) * 1000) / 10 : 0,
+      resolution_rate: totalConversations ? Math.round((resolved / totalConversations) * 1000) / 10 : 0,
       avg_groundedness: avgGroundedness,
       avg_groundedness_n: grounded.length,
       avg_first_response_seconds: avgFirstResponseSeconds,
@@ -109,8 +122,8 @@ export default async function handler(req, res) {
       channels, days: series,
       usage: totals,
       subscription: sub.data || null,
-      recent: conversations.slice(0, 6),
-      escalations: conversations.filter((c) => c.status === 'escalated').slice(0, 5),
+      recent: recentRes.data || [],
+      escalations: escRes.data || [],
       unanswered_hint: 'Conversations with status escalated and no agent reply — see Inbox',
       since,
     });

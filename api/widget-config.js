@@ -47,6 +47,8 @@ export default async function handler(req, res) {
       const ad = stringArray(body, 'allowed_domains', { maxItems: 50, maxLen: 253, fallback: undefined });
       if (ad !== undefined) payload.allowed_domains = ad.map((d) => d.toLowerCase());
       const ss = optBool(body, 'show_sources'); if (ss !== undefined) payload.show_sources = ss;
+      const lp = optEnum(body, 'launcher_position', ['bottom-right', 'bottom-left']); if (lp !== undefined) payload.launcher_position = lp;
+      const en = optBool(body, 'enabled'); if (en !== undefined) payload.enabled = en;
       if (body.agent_id !== undefined) payload.agent_id = optUuid(body, 'agent_id');
       if (body.rotate_key === true) payload.public_key = `rw_pub_${randomBytes(24).toString('hex')}`;
       const { data, error } = await ctx.db.from('widget_configurations').update(payload)

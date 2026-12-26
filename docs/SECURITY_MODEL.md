@@ -94,6 +94,28 @@ marks invoices paid or changes plans from browser input (`410 Gone`).
   project (`supabase/tests/rls_isolation.sql`); SQL is parser-verified and
   API-level isolation is unit/live-probe tested. See `IMPLEMENTATION_LEDGER.md`.
 
+## Phase 02 addendum (2026-12-26)
+
+- **Export scoping bug fixed** (`api/me.js`): workspace export now
+  provably filters every table by the caller's workspace (unit-tested
+  recording-fake regression); secrets tables are never exported.
+- **Column least-privilege** (0007): identity columns (`profiles.email`,
+  `workspace_members.user_id/workspace_id`, `workspaces.owner_id`) are
+  not client-updatable; select-only tables carry no client write grants.
+- **Last-owner race closed**: `guard_last_owner` takes a per-workspace
+  advisory transaction lock, so concurrent demotions cannot strand a
+  workspace.
+- **Invite hardening**: one pending invite per (workspace, email)
+  enforced by partial unique index; cancelled invites are rejected by
+  the accept RPC; owner-role invites are rejected in SQL.
+- **Password-reset flow** fixed at the App gate (`?reset=1` wins over
+  the recovery session) and auth errors are mapped to stable friendly
+  codes without echoing tokens (`src/lib/auth-errors.ts`).
+- **Account deletion** refuses while the user is a sole owner (409 with
+  workspace list) instead of failing mid-cascade.
+- Hosted verification (real JWTs, SMTP, hosted migration apply) remains
+  BLOCKED pending staging credentials — see `docs/PHASE_02_LEDGER.md`.
+
 ## Incident response
 
 See `docs/INCIDENT_RESPONSE.md`.

@@ -6,6 +6,7 @@
 import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { loadDotEnv } from './env-file.mjs';
 
 const apiDir = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -20,6 +21,10 @@ const routes = new Set(
 );
 
 export default function resolveAiApiPlugin() {
+  // API handlers read process.env; Vite only injects VITE_* into
+  // import.meta.env. Load ./.env here so `npm run dev` works from a
+  // fresh clone (with or without a .env file) on every platform.
+  loadDotEnv(path.join(apiDir, '..'));
   const cache = new Map();
 
   const middleware = async (req, res, next) => {

@@ -1,5 +1,72 @@
 # Changelog
 
+## Unreleased — Phase 03: Professional ResolveAI Frontend and Complete UI/UX (2026-12-26)
+
+Full frontend audit + completion (tasks 03.1–03.23). Design system
+(`src/components/ui.tsx` primitives, `@theme` tokens) applied across every
+page; shell gained pushState URL routing with focus deep-links
+(`?view=&conv=&kb=&inv=&ticket=`), collapsible persisted sidebar, mobile
+drawer, breadcrumbs, Ctrl+K grouped search with tickets + highlighting,
+real notifications deep-linking to records, role-aware nav, account menu.
+Pages completed: Dashboard (period selector, accessible charts, honest
+all-time vs period labeling, CSAT only when collected), Inbox (full
+filter/sort/pagination, 3-panel + mobile sequential, citations, linked
+tickets, **reply drafts preserved on send failure**), Tickets (create,
+detail, internal notes, `pending` status end-to-end), AI Agents (full
+CRUD incl. instructions/tone/provider config UI), Knowledge (drag-drop,
+validated uploads, duplicate-409 handling, honest indexing states),
+Playground (SSE streaming, agent selector, copy/retry, classified errors),
+Widget Settings (faithful live preview; new `launcher_position`/`enabled`
+in migration 0008 + `public/widget.js`), Analytics (period filters, CSV
+export, clickable escalations), Integrations (verified / not-configured /
+not-implemented honesty, one-time-secret handling), Team/Settings
+(save-failure honesty fix, modal confirmations replacing prompt()),
+Onboarding (saved progress, back nav), AccountSecurity (load-guarded
+profile save). Backend bands: tickets `q`/priority/sort + conversation
+filter, conversations channel/sort, 4-state integration catalog.
+Migration `0008_tickets_pending_widget_options.sql` (additive).
+Route-level code splitting (main chunk 671KB → 519KB). 21 new frontend
+tests (157 total); `verify-postgres.py` grant simulation made
+per-privilege + column-ACL faithful (79/79 through 0008). Playwright
+execution, genuine screenshots, hosted 0008/Auth verification remain
+BLOCKED pending browser/staging — see `docs/PHASE_03_LEDGER.md`.
+
+## Unreleased — Phase 02: Database, Authentication & Multi-Tenant Architecture (2026-12-26)
+
+Full schema audit repairs (migration `0007`): guarded NOT NULL tenancy,
+legacy timestamp columns, invite cancellation + pending-unique index,
+usage FK, query indexes, column-level least privilege, atomic
+ownership-transfer/leave RPCs, advisory-locked last-owner guard,
+profile repair + email sync. Auth: password-reset dead-end fixed,
+friendly error mapping with resend-confirmation, session hardening.
+API: export scoping bug fixed with batched bounded exports, profile
+management (PUT /api/me), sole-owner-safe account deletion, invite
+list/cancel/replace, archive/restore, SQL-count analytics. Ops:
+guarded backup/restore scripts (`scripts/backup-db.sh`,
+`scripts/restore-db.sh`). Evidence: 136/136 unit tests, 79/79
+PostgreSQL harness checks, typecheck/lint/build/audit clean. Hosted
+Supabase/Auth/SMTP verification, Playwright execution, and Docker build
+remain BLOCKED pending staging credentials — see
+`docs/PHASE_02_LEDGER.md`, `docs/AUTHENTICATION_GUIDE.md`,
+`docs/RBAC_PERMISSION_MATRIX.md`, `docs/MULTI_TENANT_ARCHITECTURE.md`,
+`docs/BACKUP_AND_RECOVERY.md`.
+
+## Unreleased — Phase 01: Code Consolidation & Engineering Stabilization (2026-12-26)
+
+Branch consolidation (main PR #5/#6 integrated with PR #4, no functional loss);
+cross-platform startup fixed (dependency-free `.env` loader, plain-`vite` dev
+scripts, `pathToFileURL`, `.gitattributes`, `.nvmrc`); chat message persistence
+hardened (groundedness/citations/metadata normalization, idempotency-key dedupe,
+explicit insert errors) with regression tests; knowledge reindex refactored into
+a guarded, workspace-scoped admin utility (`--workspace` + `--confirm`,
+dimension-checked, dry-run); migration `0006` declares least-privilege grants
+reproducibly (anon/PUBLIC nothing, service_role-only rate limits); `.env.example`
+completed against a full code audit; CI gains a Windows matrix job and a
+cross-platform SQL parse script. Evidence: 119/119 unit tests, 49/49 PostgreSQL
+checks, typecheck/lint/build/audit clean. Hosted Supabase apply, Windows CI run,
+Docker build and browser checks remain BLOCKED pending external evidence — see
+`docs/PHASE_01_LEDGER.md`.
+
 ## 1.0.0 — Source-code release package (2026-12-25)
 
 Buyer-ready source release: production Node server + Docker packaging,
