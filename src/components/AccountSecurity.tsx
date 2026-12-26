@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Trash2, LogOut, Lock } from 'lucide-react';
+import { Button, ConfirmDialog, Toggle } from './ui';
 import { useAuth } from '../lib/auth-state';
 import { apiFetch, apiJson } from '../lib/api';
 
@@ -10,6 +11,8 @@ export default function AccountSecurity() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [emailNotifications, setEmailNotifications] = useState(true);
   const [weeklyDigest, setWeeklyDigest] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   useEffect(() => {
     apiJson('/api/me').then((d: any) => {
       setProfile(d.profile || null);
@@ -17,11 +20,14 @@ export default function AccountSecurity() {
       setAvatarUrl(d.profile?.avatar_url || '');
       setEmailNotifications(d.profile?.preferences?.email_notifications !== false);
       setWeeklyDigest(d.profile?.preferences?.weekly_digest === true);
-    }).catch(() => {});
+      setLoaded(true);
+    }).catch((e: any) => setLoadError(e?.message || 'Could not load your profile'));
   }, []);
   const initials = (displayName.trim() || profile?.email || auth.user?.email || '?').replace(/^\s+/, '').split(/\s+/).map((x: string) => x[0]).join('').slice(0, 2).toUpperCase();
   const saveProfile = async (e: any) => {
-    e.preventDefault(); setBusy('profile'); setError(''); setNotice('');
+    e.preventDefault();
+    if (!loaded) { setError('Profile has not loaded yet — saving now would overwrite your saved preferences with defaults.'); return; }
+    setBusy('profile'); setError(''); setNotice('');
     try {
       const saved = await apiJson('/api/me', {
         method: 'PUT',
@@ -61,8 +67,9 @@ export default function AccountSecurity() {
     finally { setBusy(''); }
   };
 
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const deleteAccount = async () => {
-    if (!confirm('Permanently delete your account and remove you from all workspaces? This cannot be undone. Workspaces you solely own should be deleted first from Settings → Delete workspace.')) return;
+    setConfirmDelete(false);
     setBusy('del'); setError(''); setNotice('');
     try {
       const r = await apiFetch('/api/me', { method: 'DELETE', body: JSON.stringify({ confirm_email: confirmEmail }) });
@@ -77,6 +84,7 @@ export default function AccountSecurity() {
     <div className='p-4 sm:p-6 lg:p-8 max-w-[900px] mx-auto space-y-6'>
       <div><h1 className='font-display text-3xl font-bold'>Profile &amp; security</h1><p className='text-slate-500 mt-1'>Signed in as <b>{auth.user?.email}</b></p></div>
       {notice && <div role='status' className='bg-emerald-50 ring-1 ring-emerald-200 text-emerald-800 rounded-2xl px-4 py-3 text-sm'>{notice}</div>}
+      {loadError && <div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm'>Could not load your profile ({loadError}). Profile saving is disabled until it loads, so nothing can be overwritten accidentally.</div>}
       {error && <div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl px-4 py-3 text-sm'>{error}</div>}
 
       <form onSubmit={saveProfile} className='bg-white rounded-3xl ring-1 ring-slate-100 p-6'>
@@ -86,12 +94,12 @@ export default function AccountSecurity() {
           <label className='block'><span className='text-xs font-bold'>Avatar URL (https, optional)</span><input type='url' value={avatarUrl} onChange={(e) => setAvatarUrl(e.target.value)} placeholder='https://… (leave empty for initials)' className='w-full mt-1 ring-1 ring-slate-200 rounded-xl px-3 py-2.5 text-sm' /></label>
         </div>
         {avatarUrl.startsWith('https://') && <img src={avatarUrl} alt='' className='w-12 h-12 rounded-full object-cover mt-3 ring-1 ring-slate-200' onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }} />}
-        <div className='flex flex-wrap gap-6 mt-4 text-sm'>
-          <label className='flex gap-2 items-center'><input type='checkbox' checked={emailNotifications} onChange={(e) => setEmailNotifications(e.target.checked)} /> Email notifications</label>
-          <label className='flex gap-2 items-center'><input type='checkbox' checked={weeklyDigest} onChange={(e) => setWeeklyDigest(e.target.checked)} /> Weekly activity digest</label>
+        <div className='space-y-3 mt-4'>
+          <div className='flex items-center justify-between gap-3 max-w-sm'><span className='text-sm font-semibold'>Email notifications</span><Toggle checked={emailNotifications} onChange={setEmailNotifications} label='Email notifications' /></div>
+          <div className='flex items-center justify-between gap-3 max-w-sm'><span className='text-sm font-semibold'>Weekly activity digest</span><Toggle checked={weeklyDigest} onChange={setWeeklyDigest} label='Weekly activity digest' /></div>
         </div>
         <p className='text-xs text-slate-400 mt-2'>Preferences are stored on your profile. Email delivery itself depends on server SMTP configuration.</p>
-        <button disabled={!!busy} className='mt-4 bg-slate-950 text-white px-4 py-2.5 rounded-xl text-sm font-bold disabled:opacity-50'>{busy === 'profile' ? 'Saving…' : 'Save profile'}</button>
+        <Button type='submit' variant='dark' loading={busy === 'profile'} disabled={!loaded} className='mt-4'>{loaded ? 'Save profile' : 'Loading profile…'}</Button>
       </form>
 
       <form onSubmit={changePassword} className='bg-white rounded-3xl ring-1 ring-slate-100 p-6'>
@@ -114,9 +122,20 @@ export default function AccountSecurity() {
         <p className='text-sm text-rose-700/80 mt-2'>Removes your profile and memberships, then deletes your Supabase Auth user. Type your email to confirm. Workspace data owned solely by you should be exported/deleted first (Settings → Delete workspace).</p>
         <div className='flex gap-2 mt-4'>
           <input value={confirmEmail} onChange={(e) => setConfirmEmail(e.target.value)} placeholder='Confirm with your email' className='flex-1 ring-1 ring-rose-200 rounded-xl px-3 py-2.5 text-sm bg-white' aria-label='Confirm email for account deletion' />
-          <button disabled={!!busy || confirmEmail.toLowerCase() !== (auth.user?.email || '').toLowerCase()} onClick={deleteAccount} className='bg-rose-600 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-bold'>{busy === 'del' ? 'Deleting…' : 'Delete my account'}</button>
+          <button disabled={!!busy || confirmEmail.toLowerCase() !== (auth.user?.email || '').toLowerCase()} onClick={() => setConfirmDelete(true)} className='bg-rose-600 disabled:opacity-40 text-white px-4 py-2.5 rounded-xl text-sm font-bold'>{busy === 'del' ? 'Deleting…' : 'Delete my account'}</button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmDelete}
+        onClose={() => setConfirmDelete(false)}
+        onConfirm={deleteAccount}
+        title='Permanently delete your account?'
+        body='Your profile and memberships are removed from every workspace, then your auth user is deleted. This cannot be undone. Workspaces you solely own should be deleted first from Settings → Delete workspace.'
+        confirmLabel='Delete my account'
+        danger
+        busy={busy === 'del'}
+      />
     </div>
   );
 }

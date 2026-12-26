@@ -26,7 +26,7 @@ export default function Billing({ focusInvoiceId }: { focusInvoiceId?: string | 
     finally { setBusy(''); }
   };
 
-  if (error && !data) return <div className='p-8'><div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl p-4 text-sm flex gap-2'><AlertTriangle size={16} />Billing unavailable: {error}</div></div>;
+  if (error && !data) return <div className='p-8'><div role='alert' className='bg-rose-50 ring-1 ring-rose-200 text-rose-700 rounded-2xl p-4 text-sm flex flex-wrap items-center gap-2'><AlertTriangle size={16} className='shrink-0' /><span className='flex-1'>Billing unavailable: {error}</span><button onClick={() => { setError(''); load(); }} className='bg-white ring-1 ring-rose-300 text-rose-700 font-bold px-3 py-1.5 rounded-lg text-xs'>Retry</button></div></div>;
   if (!data) return <div className='p-8'><div className='h-64 bg-white rounded-3xl animate-pulse' /></div>;
 
   const sub = data.subscription || {};
@@ -45,7 +45,7 @@ export default function Billing({ focusInvoiceId }: { focusInvoiceId?: string | 
       <div className='bg-white rounded-3xl ring-1 ring-slate-100 p-5'>
         <div className='flex justify-between text-sm'><span className='font-bold flex gap-2 items-center'><Zap size={16} className='text-violet-600' /> AI messages this period</span><span>{usage.ai_messages_used || 0} / {usage.included_messages || 0} included</span></div>
         <div className='h-3 bg-slate-100 rounded-full mt-3 overflow-hidden'><div className={`h-full ${pct >= 90 ? 'bg-rose-500' : 'bg-gradient-to-r from-violet-600 to-fuchsia-400'}`} style={{ width: `${pct}%` }} /></div>
-        <div className='flex flex-wrap gap-4 mt-3 text-sm text-slate-500'><span>Agents: {usage.agents} / {usage.max_agents}</span><span>Seats: {usage.seats} / {usage.max_seats}</span><span>Remaining messages: {usage.remaining}</span></div>
+        <div className='flex flex-wrap gap-4 mt-3 text-sm text-slate-500'><span>Agents: {usage.agents} / {usage.max_agents}</span><span>Seats: {usage.seats} / {usage.max_seats}</span><span>Remaining messages: {usage.remaining == null ? '—' : usage.remaining}</span></div>
         <button disabled={!!busy} onClick={() => act('portal')} className='mt-4 bg-slate-950 text-white px-4 py-2.5 rounded-xl text-sm font-bold flex gap-2 items-center disabled:opacity-50'><CreditCard size={16} /> {busy === 'portal' ? 'Opening…' : 'Manage subscription in billing portal'}</button>
       </div>
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MessageSquare, Mail, Lock, User, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { MessageSquare, Mail, Lock, User, AlertTriangle, CheckCircle2, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../lib/auth-state';
 
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
@@ -14,6 +14,7 @@ export default function Auth() {
   const [busy, setBusy] = useState(false);
   const [unconfirmed, setUnconfirmed] = useState(false);
   const [error, setError] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [notice, setNotice] = useState('');
 
   const run = async (fn: () => Promise<void>, ok?: string) => {
@@ -81,7 +82,7 @@ export default function Auth() {
               <label className="block"><span className="sr-only">Email</span><div className="relative"><Mail size={16} className="absolute left-3 top-3 text-white/40" /><input aria-label="Email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" className={field} /></div></label>
             )}
             {mode !== 'reset' && (
-              <label className="block"><span className="sr-only">Password</span><div className="relative"><Lock size={16} className="absolute left-3 top-3 text-white/40" /><input aria-label="Password" type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" className={field} /></div></label>
+              <label className="block"><span className="sr-only">Password</span><div className="relative"><Lock size={16} className="absolute left-3 top-3 text-white/40" /><input aria-label="Password" type={showPw ? 'text' : 'password'} required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password (8+ characters)" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} className={field + ' pr-11'} /><button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? 'Hide password' : 'Show password'} aria-pressed={showPw} className="absolute right-2.5 top-2.5 text-white/40 hover:text-white">{showPw ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
             )}
             <button disabled={busy} className="w-full bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white font-bold py-2.5 rounded-xl text-sm">{busy ? 'Working…' : mode === 'login' ? 'Sign in' : mode === 'signup' ? 'Create account' : mode === 'reset' ? 'Send reset link' : 'Update password'}</button>
           </form>

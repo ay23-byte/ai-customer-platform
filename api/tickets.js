@@ -18,6 +18,7 @@ export default async function handler(req, res) {
       if (q.status) query = query.eq('status', q.status);
       if (q.priority) query = query.eq('priority', q.priority);
       if (q.assigned_to) query = query.eq('assigned_to', q.assigned_to);
+      if (q.conversation_id) query = query.eq('conversation_id', q.conversation_id);
       const term = sanitizeSearch(q.q, 80);
       if (term) query = query.or(`title.ilike.%${term}%,description.ilike.%${term}%`);
       if (q.sort === 'oldest') query = query.order('created_at', { ascending: true });
