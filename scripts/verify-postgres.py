@@ -350,6 +350,71 @@ def main():
             cur.execute("select count(*) from public.match_knowledge_chunks(%s, %s::vector, 'refund', 5)", (str(ws_a), vec(hot_index=0)))
             check("service path (auth.uid null) retrieves after server-side authz", cur.fetchone()[0] >= 1)
 
+            # ---------- PHASE 04: EMBEDDING SPACE + VERSIONED RETRIEVAL (0009) ----------
+            cur.execute("insert into public.knowledge_chunks(workspace_id,knowledge_source_id,chunk_index,content,embedding,embedding_model,embedding_dim,doc_version) values (%s,%s,90,'OTHERSPACE zebra quantum', %s::vector,'other-model',1536,1)", (ws_a, src_a, vec(hot_index=5)))
+            cur.execute("insert into public.knowledge_chunks(workspace_id,knowledge_source_id,chunk_index,content,embedding,embedding_model,embedding_dim,doc_version) values (%s,%s,91,'MATCHSPACE refund visible policy', %s::vector,'text-embedding-3-small',1536,1)", (ws_a, src_a, vec(hot_index=5)))
+            cur.execute("insert into public.knowledge_chunks(workspace_id,knowledge_source_id,chunk_index,content,doc_version) values (%s,%s,92,'OLDVERSION refund stale chunk',99)", (ws_a, src_a))
+            cur.execute("select content from public.match_knowledge_chunks(%s, %s::vector, 'nomatchtext', 5, 'text-embedding-3-small', null)", (str(ws_a), vec(hot_index=5, hot=1.0)))
+            rows = [r[0] for r in cur.fetchall()]
+            check("vector query returns matching-space chunk", any("MATCHSPACE" in c for c in rows), str(rows)[:160])
+            check("vector query never scores mismatched embedding space", not any("OTHERSPACE" in c for c in rows), str(rows)[:160])
+            cur.execute("select count(*) from public.match_knowledge_chunks(%s, null::vector, 'OTHERSPACE', 5, null, null)", (str(ws_a),))
+            check("keyword path still serves mismatched-space chunk", cur.fetchone()[0] >= 1)
+            cur.execute("select count(*) from public.match_knowledge_chunks(%s, null::vector, 'OLDVERSION', 5, null, null)", (str(ws_a),))
+            check("superseded doc_version chunks never serve", cur.fetchone()[0] == 0)
+            cur.execute("insert into public.agents(workspace_id,name) values (%s,'Scope Agent One') returning id", (ws_a,))
+            agent_one = cur.fetchone()[0]
+            cur.execute("insert into public.agents(workspace_id,name) values (%s,'Scope Agent Two') returning id", (ws_a,))
+            agent_two = cur.fetchone()[0]
+            cur.execute("insert into public.knowledge_sources(workspace_id,agent_id,title,content,status,version) values (%s,%s,'Scoped','AGENTSCOPED zebra policy text','ready',1) returning id", (ws_a, agent_one))
+            src_scoped = cur.fetchone()[0]
+            cur.execute("insert into public.knowledge_chunks(workspace_id,knowledge_source_id,chunk_index,content,doc_version) values (%s,%s,0,'AGENTSCOPED zebra policy text',1)", (ws_a, src_scoped))
+            cur.execute("select count(*) from public.match_knowledge_chunks(%s, null::vector, 'AGENTSCOPED', 5, null, %s)", (str(ws_a), str(agent_two)))
+            check("agent-scoped source excluded for another agent", cur.fetchone()[0] == 0)
+            cur.execute("select count(*) from public.match_knowledge_chunks(%s, null::vector, 'AGENTSCOPED', 5, null, %s)", (str(ws_a), str(agent_one)))
+            check("agent-scoped source included for its own agent", cur.fetchone()[0] >= 1)
+            cur.execute("select count(*) from public.match_knowledge_chunks(%s, null::vector, 'AGENTSCOPED', 5, null, null)", (str(ws_a),))
+            check("agent-scoped source included when no agent filter", cur.fetchone()[0] >= 1)
+            cur.execute("select metadata from public.conversations where id=%s", (conv_a,))
+            check("conversations.metadata defaults to {}", cur.fetchone()[0] == {})
+
+            # ---------- PHASE 04: KNOWLEDGE JOBS (0009) ----------
+            cur.execute("insert into public.knowledge_jobs(workspace_id,knowledge_source_id,kind,payload) values (%s,%s,'index','{\"doc_version\": 1}'::jsonb) returning id", (ws_a, src_a))
+            job_id = cur.fetchone()[0]
+            cur.execute("select job_id, job_attempts from public.claim_knowledge_job(600)")
+            claimed = cur.fetchone()
+            check("claim_knowledge_job leases the pending job", claimed is not None and claimed[0] == job_id and claimed[1] == 1, str(claimed))
+            cur.execute("select count(*) from public.claim_knowledge_job(600)")
+            check("processing job is not double-claimed within lease", cur.fetchone()[0] == 0)
+            try:
+                cur.execute("insert into public.knowledge_jobs(workspace_id,knowledge_source_id,kind) values (%s,%s,'index')", (ws_a, src_a))
+                check("duplicate active job per source prevented", False, "second active insert succeeded")
+            except Exception:
+                conn.rollback()
+                check("duplicate active job per source prevented", True)
+            cur.execute("update public.knowledge_jobs set locked_at = now() - interval '1 hour' where id=%s", (job_id,))
+            cur.execute("select job_id, job_attempts from public.claim_knowledge_job(600)")
+            reclaimed = cur.fetchone()
+            check("stale lease is reclaimable after worker crash", reclaimed is not None and reclaimed[0] == job_id and reclaimed[1] == 2, str(reclaimed))
+
+            # ---------- PHASE 04: AI RESERVATION + MESSAGE IDEMPOTENCY (0009) ----------
+            cur.execute("select used, remaining from public.reserve_ai_message(%s, '1970-01-01'::timestamptz, 2)", (str(ws_a),))
+            first = cur.fetchone()
+            cur.execute("select used, remaining from public.reserve_ai_message(%s, '1970-01-01'::timestamptz, 2)", (str(ws_a),))
+            second = cur.fetchone()
+            cur.execute("select count(*) from public.reserve_ai_message(%s, '1970-01-01'::timestamptz, 2)", (str(ws_a),))
+            third = cur.fetchone()[0]
+            check("reserve_ai_message counts atomically to the limit", first == (1, 1) and second == (2, 0) and third == 0, f"{first} {second} {third}")
+            cur.execute("insert into public.messages(workspace_id,conversation_id,sender,content,metadata) values (%s,%s,'ai','first','{\"idem\":\"phase04-probe\"}')", (ws_a, conv_a))
+            cur.execute("insert into public.messages(workspace_id,conversation_id,sender,content,metadata) values (%s,%s,'customer','pair ok','{\"idem\":\"phase04-probe\"}')", (ws_a, conv_a))
+            check("idem pair (customer+ai) coexists", True)
+            try:
+                cur.execute("insert into public.messages(workspace_id,conversation_id,sender,content,metadata) values (%s,%s,'ai','retry dup','{\"idem\":\"phase04-probe\"}')", (ws_a, conv_a))
+                check("idem retry duplicate rejected by unique index", False, "duplicate insert succeeded")
+            except Exception:
+                conn.rollback()
+                check("idem retry duplicate rejected by unique index", True)
+
             # ---------- ROLES ----------
             # C joins A as viewer (direct membership insert as superuser fixture)
             cur.execute("insert into public.workspace_members(workspace_id,user_id,role) values (%s,%s,'viewer')", (ws_a, C))
@@ -487,7 +552,7 @@ def main():
               where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'
                 and table_name <> 'rate_limit_windows'
             """)
-            check("0006/0007: authenticated SELECT on all 20 app tables", cur.fetchone()[0] == 20)
+            check("0006/0007: authenticated SELECT on all 21 app tables", cur.fetchone()[0] == 21)
             cur.execute("""
               select has_table_privilege('authenticated','public.subscriptions','INSERT'),
                      has_table_privilege('authenticated','public.audit_logs','INSERT'),
@@ -510,7 +575,7 @@ def main():
             _pe, _pd, _pmu, _pmr, _pwo, _pwn = cur.fetchone()
             check("0007: column least-privilege (profiles/members/workspaces)",
                   (_pe, _pd, _pmu, _pmr, _pwo, _pwn) == (False, True, False, True, False, True))
-            check("0006: authenticated granted on all app tables (20 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
+            check("0006: authenticated granted on all app tables (21 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
             cur.execute("""
               select count(*) from information_schema.table_privileges
               where table_schema='public' and grantee='authenticated' and table_name='rate_limit_windows'
@@ -522,7 +587,7 @@ def main():
                      has_function_privilege('authenticated','public.consume_rate_limit(text,int,int)','execute'),
                      has_function_privilege('service_role','public.consume_rate_limit(text,int,int)','execute'),
                      has_function_privilege('authenticated','public.touch_updated_at()','execute'),
-                     has_function_privilege('authenticated','public.match_knowledge_chunks(uuid,vector,text,int)','execute')
+                     has_function_privilege('authenticated','public.match_knowledge_chunks(uuid,vector,text,int,text,uuid)','execute')
             """)
             a,b,c,d,e,f = cur.fetchone()
             check("0006: anon cannot execute create_workspace", a is False)

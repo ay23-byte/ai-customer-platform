@@ -57,11 +57,31 @@ export function createLiveEmbedder() {
   };
 }
 
-/** A chunk needs (re)embedding when forced, or its embedding is missing/malformed. */
-export function chunkNeedsEmbed(chunk, force = false) {
+/** Dimension of a stored embedding in either PostgREST form: a real array
+ * (tests/in-process) or the "[1,2,...]" string PostgREST returns for
+ * vector columns. The old Array.isArray check treated every real row as
+ * missing its embedding. */
+export function embeddingDimOf(e) {
+  if (Array.isArray(e)) return e.length;
+  if (typeof e === 'string') {
+    const body = e.trim().replace(/^\[/, '').replace(/\]$/, '');
+    return body ? body.split(',').length : 0;
+  }
+  return 0;
+}
+
+/** A chunk needs (re)embedding when forced, its embedding is missing or
+ * wrong-dimension, or its recorded embedding space differs from the
+ * current model (equal dimensions do NOT imply compatible spaces —
+ * see docs/EMBEDDING_COMPATIBILITY.md). */
+export function chunkNeedsEmbed(chunk, force = false, currentModel = null) {
   if (force) return true;
-  const e = chunk?.embedding;
-  return !Array.isArray(e) || e.length !== EMBEDDING_DIM;
+  if (embeddingDimOf(chunk?.embedding) !== EMBEDDING_DIM) return true;
+  if (currentModel) {
+    const model = chunk?.embedding_model ?? chunk?.metadata?.embedding_model ?? null;
+    if (model !== currentModel) return true;
+  }
+  return false;
 }
 
 const defaultSleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -93,11 +113,11 @@ async function embedWithRetries(embed, texts, retries, sleep) {
  * (cross-workspace modification impossible). Dry-run performs no writes.
  * Failed chunks keep whatever embedding they had (never nulled out).
  */
-export async function reindexBatch({ db, workspaceId, embed, rows, force = false, dryRun = false, retries = 2, sleep = defaultSleep }) {
+export async function reindexBatch({ db, workspaceId, embed, rows, force = false, dryRun = false, retries = 2, sleep = defaultSleep, currentModel = null }) {
   const stats = { scanned: rows.length, planned: 0, updated: 0, skipped: 0, failed: 0, failures: [] };
   const todo = [];
   for (const row of rows) {
-    if (chunkNeedsEmbed(row, force)) todo.push(row);
+    if (chunkNeedsEmbed(row, force, currentModel)) todo.push(row);
     else stats.skipped++;
   }
   stats.planned = todo.length;
@@ -107,8 +127,10 @@ export async function reindexBatch({ db, workspaceId, embed, rows, force = false
     const row = todo[i];
     try {
       const [vector] = await embedWithRetries(embed, [row.content || ''], retries, sleep);
+      const patch = { embedding: vector };
+      if (currentModel) { patch.embedding_model = currentModel; patch.embedding_dim = EMBEDDING_DIM; }
       const { error } = await db.from('knowledge_chunks')
-        .update({ embedding: vector })
+        .update(patch)
         .eq('id', row.id)
         .eq('workspace_id', workspaceId);
       if (error) throw new Error(error.message || 'update failed');
@@ -122,7 +144,7 @@ export async function reindexBatch({ db, workspaceId, embed, rows, force = false
 }
 
 export async function fetchChunkBatch(db, { workspaceId, force = false, offset = 0, batchSize = 20 }) {
-  let q = db.from('knowledge_chunks').select('id, content, embedding')
+  let q = db.from('knowledge_chunks').select('id, content, embedding, embedding_model, metadata')
     .eq('workspace_id', workspaceId)
     .order('created_at', { ascending: true });
   if (!force) q = q.is('embedding', null);
@@ -131,7 +153,7 @@ export async function fetchChunkBatch(db, { workspaceId, force = false, offset =
   return data || [];
 }
 
-export async function runReindex({ db, workspaceId, embed, force = false, dryRun = false, batchSize = 20, retries = 2, sleep = defaultSleep }) {
+export async function runReindex({ db, workspaceId, embed, force = false, dryRun = false, batchSize = 20, retries = 2, sleep = defaultSleep, currentModel = null }) {
   const totals = { scanned: 0, planned: 0, updated: 0, skipped: 0, failed: 0, failures: [] };
   // Paging strategy:
   //  - force:            result set is stable -> offset paging.
@@ -147,7 +169,7 @@ export async function runReindex({ db, workspaceId, embed, force = false, dryRun
     const rows = (!force && !dryRun) ? fetched.filter((r) => !attempted.has(r.id)) : fetched;
     if (!rows.length) break;
     for (const r of rows) attempted.add(r.id);
-    const s = await reindexBatch({ db, workspaceId, embed, rows, force, dryRun, retries, sleep });
+    const s = await reindexBatch({ db, workspaceId, embed, rows, force, dryRun, retries, sleep, currentModel });
     totals.scanned += s.scanned; totals.planned += s.planned;
     totals.updated += s.updated; totals.skipped += s.skipped; totals.failed += s.failed;
     totals.failures.push(...s.failures);

@@ -12,6 +12,7 @@ export function normalizeText(text) {
     .normalize('NFC')
     .replace(/^\uFEFF/, '')
     .replace(/[\u200B\uFEFF]/g, '')
+    // eslint-disable-next-line no-control-regex -- stripping C0 controls is the point
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
     .replace(/\r\n?/g, '\n')
     .replace(/[ \t]+\n/g, '\n')
@@ -108,7 +109,6 @@ export function parseBlocks(text) {
 
 function hardSplit(text, maxChars, overlap) {
   const out = [];
-  const step = Math.max(1, maxChars - overlap);
   let i = 0;
   while (i < text.length) {
     let end = Math.min(i + maxChars, text.length);
@@ -501,7 +501,7 @@ export function rankByOverlap(query, rows) {
  * SQL and again here — chunks from another workspace can never be returned.
  * Results are de-duplicated by content hash.
  */
-export async function retrieveChunks(db, { workspaceId, query, queryEmbedding, limit = 5 }) {
+export async function retrieveChunks(db, { workspaceId, query, queryEmbedding, embeddingModel = null, agentId = null, limit = 5 }) {
   const dedupe = (rows) => {
     const seen = new Set();
     return (rows || []).filter((r) => {
@@ -518,6 +518,11 @@ export async function retrieveChunks(db, { workspaceId, query, queryEmbedding, l
       p_query_embedding: `[${queryEmbedding.join(',')}]`,
       p_query_text: query,
       p_match_count: limit,
+      // v2 (migration 0009): vectors are scored only inside the query's
+      // embedding space; pre-0009 databases reject these params and the
+      // keyword fallback below takes over gracefully.
+      p_embedding_model: embeddingModel,
+      p_agent_id: agentId,
     });
     if (!error && Array.isArray(data)) return dedupe(data.map((r) => ({ ...r, source_title: r.source_title || r.title || '' }))).slice(0, limit);
     console.warn('[rag] match_knowledge_chunks failed, falling back to keyword search:', error?.message);
@@ -527,7 +532,7 @@ export async function retrieveChunks(db, { workspaceId, query, queryEmbedding, l
   // ANDs every word and returns unranked rows).
   const tsquery = String(query || '').trim().replace(/\s+/g, ' ');
   let q = db.from('knowledge_chunks')
-    .select('id, knowledge_source_id, content, chunk_index, knowledge_sources!inner(title, is_active, status)')
+    .select('id, knowledge_source_id, content, chunk_index, doc_version, embedding_model, metadata, knowledge_sources!inner(title, is_active, status, version, agent_id)')
     .eq('workspace_id', workspaceId)
     .eq('knowledge_sources.is_active', true)
     .eq('knowledge_sources.status', 'ready') // RT-04: never serve processing/failed
@@ -535,9 +540,16 @@ export async function retrieveChunks(db, { workspaceId, query, queryEmbedding, l
   try { q = q.textSearch('content_tsv', tsquery, { type: 'websearch' }); } catch { /* older client */ }
   const { data, error } = await q;
   if (error) throw error;
-  const mapped = (data || []).map((r) => ({
-    id: r.id, content: r.content, chunk_index: r.chunk_index,
-    knowledge_source_id: r.knowledge_source_id, source_title: r.knowledge_sources?.title || '',
-  }));
+  const mapped = (data || [])
+    // Only the serving chunk version may be returned (pre-0009 rows have
+    // doc_version backfilled to the source version by migration 0009).
+    .filter((r) => !r.doc_version || !r.knowledge_sources?.version || r.doc_version === r.knowledge_sources.version)
+    .filter((r) => !agentId || r.knowledge_sources?.agent_id == null || r.knowledge_sources.agent_id === agentId)
+    .map((r) => ({
+      id: r.id, content: r.content, chunk_index: r.chunk_index,
+      knowledge_source_id: r.knowledge_source_id, source_title: r.knowledge_sources?.title || '',
+      embedding_model: r.embedding_model || null, doc_version: r.doc_version ?? null,
+      heading: r.metadata?.heading || '', metadata: r.metadata || {},
+    }));
   return dedupe(rankByOverlap(query, mapped)).slice(0, limit);
 }
