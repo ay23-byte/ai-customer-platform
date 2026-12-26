@@ -185,6 +185,12 @@
           }
           if (donePayload && donePayload.conversation_id) { conversationId = donePayload.conversation_id; saveConversation(); }
         }
+        if (!donePayload) {
+          // Stream ended without a done payload (ST-02): the partial text
+          // was never confirmed complete — replace it, never present it
+          // as the final answer.
+          throw new Error('this response was interrupted before it finished. Please ask again.');
+        }
         if (donePayload) {
           if (donePayload.answer) accumulated = donePayload.answer;
           if (donePayload.conversation_id) { conversationId = donePayload.conversation_id; saveConversation(); }

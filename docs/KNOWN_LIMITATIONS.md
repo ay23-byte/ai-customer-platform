@@ -52,6 +52,32 @@ for verification status). Items are ordered by buyer impact, not severity.
     warnings (0 errors). TypeScript strictness is enforced where it
     matters most (app build), not yet everywhere in API helpers.
 
+## Phase 04 AI-engine limits (disclosed)
+
+13. **Live AI quality is unverified.** All Phase 04 AI evidence is
+    deterministic-mock + local-PostgreSQL harness evidence. Live provider
+    inference/embeddings, live eval scores and real provider latencies
+    require an authorized staging deployment with provider keys (BLOCKED
+    at handover; run `scripts/eval-runner.mjs` there first).
+14. **Groundedness is lexical.** The v2 verifier (token coverage +
+    numeric consistency) catches invented numbers and off-topic drafts,
+    but cannot prove semantic correctness; paraphrase-heavy answers may
+    score low (biased to escalation), and keyword-stuffed text from the
+    right chunk scores high. Thresholds are tunable per agent.
+15. **Relevance gating is lexical too.** The pre-generation gate needs ≥2
+    shared content tokens (or a title term). Semantically-out-of-scope
+    questions sharing topical words (the mock eval's 6 residual
+    unsupported-answer cases) rely on the live model's instruction
+    following to decline; morphology gaps (ordered/dispatched,
+    respond/response) cause occasional false escalations (2 measured).
+16. **Prompt-injection resistance is layered, not absolute.** Screening
+    patterns + prompt structure + output verification reduce risk; no
+    claim is made that injection is eliminated against a live model.
+17. **Migration 0009 must be applied** on the hosted database for
+    embedding-space scoping, jobs and atomic reservations to take effect;
+    the code degrades gracefully (keyword fallback, count-based allowance)
+    on pre-0009 databases, with warnings logged.
+
 ## Operational recommendations for the buyer
 
 - Run `scripts/verify-postgres.py` in CI from day one (a job is already

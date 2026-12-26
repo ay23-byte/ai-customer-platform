@@ -56,26 +56,77 @@ async function assertHostResolvesPublicly(hostname, lookup = dns.lookup) {
   }
 }
 
+function safeCodePoint(cp) {
+  if (!Number.isInteger(cp) || cp < 0 || cp > 0x10FFFF) return '�';
+  try { return String.fromCodePoint(cp); } catch { return '�'; }
+}
+
 export function htmlToText(html) {
   return String(html || '')
     .replace(/<script[\s\S]*?<\/script>/gi, ' ')
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<\/(p|div|section|article|header|footer|main|blockquote|pre)>/gi, '\n\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<h[1-6][^>]*>/gi, '\n\n## ')
+    .replace(/<\/h[1-6]>/gi, '\n\n')
+    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<\/li>/gi, '\n')
+    .replace(/<tr[^>]*>/gi, '\n')
+    .replace(/<\/(td|th)>/gi, ' | ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"').replace(/&#39;/gi, "'").replace(/&apos;/gi, "'")
-    .replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n\n').trim();
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"').replace(/&apos;/gi, "'")
+    .replace(/&mdash;/gi, '—').replace(/&ndash;/gi, '–')
+    .replace(/&lsquo;/gi, '‘').replace(/&rsquo;/gi, '’')
+    .replace(/&ldquo;/gi, '“').replace(/&rdquo;/gi, '”')
+    .replace(/&hellip;/gi, '…').replace(/&copy;/gi, '©').replace(/&reg;/gi, '®').replace(/&trade;/gi, '™')
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => safeCodePoint(Number(dec)))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ +\n/g, '\n')
+    .replace(/\n\s*\n+/g, '\n\n')
+    .trim();
+}
+
+/** RFC-4180-style CSV parser: quoted fields, escaped "" quotes, commas and
+ * newlines inside quoted fields, CRLF or LF line endings. */
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+  const s = String(text || '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (s[i + 1] === '"') { field += '"'; i++; }
+        else inQuotes = false;
+      } else field += ch;
+    } else if (ch === '"' && field === '') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field); field = '';
+    } else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && s[i + 1] === '\n') i++;
+      row.push(field); field = '';
+      rows.push(row); row = [];
+    } else field += ch;
+  }
+  if (field !== '' || row.length) { row.push(field); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
 }
 
 export function csvToText(csv) {
-  const lines = String(csv || '').split(/\r?\n/).filter((l) => l.trim());
-  if (lines.length < 2) return String(csv || '').trim();
-  const split = (line) => line.split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
-  const headers = split(lines[0]);
-  return lines.slice(1).map((l) => {
-    const cells = split(l);
-    return headers.map((h, i) => `${h}: ${cells[i] ?? ''}`).join('; ');
-  }).join('\n');
+  const rows = parseCsv(csv);
+  if (rows.length < 2) return String(csv || '').trim();
+  const headers = rows[0].map((h) => String(h).trim());
+  if (headers.length === 1) return rows.slice(1).map((r) => String(r[0] ?? '')).join('\n');
+  return rows.slice(1).map((cells) =>
+    headers.map((h, i) => `${h}: ${String(cells[i] ?? '').trim()}`).join('; ')
+  ).join('\n');
 }
 
 export function fileExtension(filename) {
@@ -98,20 +149,62 @@ export async function extractFileText(filename, buffer) {
   if (buffer.length > MAX_FILE_BYTES) throw badRequest(`File exceeds ${MAX_FILE_BYTES / 1024 / 1024}MB limit`);
   if (!magic(buffer, ext)) throw badRequest('File content does not match its extension');
   if (ext === 'pdf') {
-    const { default: pdfParse } = await import('pdf-parse/lib/pdf-parse.js');
-    const parsed = await pdfParse(buffer);
+    let parsed;
+    try {
+      const { default: pdfParse } = await import('pdf-parse/lib/pdf-parse.js');
+      parsed = await pdfParse(buffer);
+    } catch { throw badRequest('Could not extract text from this PDF — the file may be corrupt or encrypted'); }
     if (!parsed.text?.trim()) throw badRequest('No extractable text found in PDF (scanned PDFs need OCR)');
-    return { text: parsed.text, type: 'document' };
+    return {
+      text: parsed.text, type: 'document',
+      meta: { pages: parsed.numpages ?? null, pdf_title: parsed.info?.Title || null, pdf_author: parsed.info?.Author || null },
+    };
   }
   if (ext === 'docx') {
-    const mammoth = await import('mammoth');
-    const { value } = await mammoth.extractRawText({ buffer });
-    if (!value?.trim()) throw badRequest('No extractable text found in DOCX');
-    return { text: value, type: 'document' };
+    let html = ''; let warnings = 0;
+    try {
+      const mammoth = await import('mammoth');
+      // HTML conversion preserves headings/lists/tables far better than raw
+      // text; our htmlToText then keeps that structure as markdown-ish text.
+      const converted = await mammoth.convertToHtml({ buffer });
+      html = converted.value || '';
+      warnings = (converted.messages || []).filter((m) => m.type === 'warning').length;
+      if (!html.trim()) {
+        const raw = await mammoth.extractRawText({ buffer });
+        html = raw.value || '';
+      }
+    } catch { throw badRequest('Could not extract text from this DOCX — the file may be corrupt'); }
+    const text = htmlToText(html);
+    if (!text.trim()) throw badRequest('No extractable text found in DOCX');
+    return { text, type: 'document', meta: { warnings } };
   }
   const text = buffer.toString('utf8');
   if (text.includes('\u0000')) throw badRequest('File appears to be binary, not text');
   return { text: ext === 'csv' ? csvToText(text) : text, type: ext === 'csv' ? 'document' : 'document' };
+}
+
+/** Read a response body with a hard byte cap enforced DURING streaming
+ * (IN-08 hardening: never buffer an unbounded page in memory first). */
+async function readBodyCapped(res, capBytes) {
+  if (res.body && typeof res.body.getReader === 'function') {
+    const reader = res.body.getReader();
+    const chunks = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.length;
+      if (total > capBytes) {
+        try { await reader.cancel(); } catch { /* noop */ }
+        throw badRequest(`Page exceeds ${capBytes / 1024 / 1024}MB limit`);
+      }
+      chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > capBytes) throw badRequest(`Page exceeds ${capBytes / 1024 / 1024}MB limit`);
+  return buf;
 }
 
 /** Fetch a public web page as text: SSRF-guarded, size/time capped,
@@ -148,8 +241,7 @@ export async function fetchUrlText(rawUrl, { timeoutMs = 10000, fetchImpl = fetc
     if (!/(text\/html|text\/plain|text\/markdown|application\/xhtml)/i.test(ctype)) {
       throw badRequest(`Unsupported content type '${ctype || 'unknown'}' — only HTML/plain pages can be ingested from URLs`);
     }
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_URL_BYTES) throw badRequest(`Page exceeds ${MAX_URL_BYTES / 1024 / 1024}MB limit`);
+    const buf = await readBodyCapped(res, MAX_URL_BYTES);
     const body = buf.toString('utf8');
     return { text: /html/i.test(ctype) ? htmlToText(body) : body, url: current.toString() };
   }

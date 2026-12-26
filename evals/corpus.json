@@ -1,0 +1,105 @@
+{
+  "version": "phase04-v1",
+  "business": "Northwind Gadgets (synthetic)",
+  "documents": [
+    {
+      "id": "refunds",
+      "title": "Refund Policy",
+      "language": "en",
+      "text": "Refund Policy. You can request a refund within 30 days of purchase by sharing your order number or original receipt. Digital products and gift cards can be refunded within 14 days of purchase. Approved refunds are processed in 5 to 7 business days to your original payment method. Shipping charges are non-refundable unless the item arrived damaged or defective. Partial refunds are issued when only part of an order is returned."
+    },
+    {
+      "id": "refunds-copy",
+      "title": "Refund Policy (copy)",
+      "language": "en",
+      "text": "Refund Policy. You can request a refund within 30 days of purchase by sharing your order number or original receipt. Digital products and gift cards can be refunded within 14 days of purchase. Approved refunds are processed in 5 to 7 business days to your original payment method. Shipping charges are non-refundable unless the item arrived damaged or defective. Partial refunds are issued when only part of an order is returned."
+    },
+    {
+      "id": "shipping",
+      "title": "Shipping Policy",
+      "language": "en",
+      "text": "Shipping Policy. Standard delivery takes 3 to 5 business days and is free on orders above Rs 999. Express delivery takes 1 to 2 business days and costs Rs 149. Same-day delivery is available in Bengaluru, Delhi and Mumbai for orders placed before 11 AM. International delivery takes 7 to 12 business days. Orders placed after 6 PM are dispatched the next business day."
+    },
+    {
+      "id": "shipping-sale",
+      "title": "Festival Sale Shipping Note",
+      "language": "en",
+      "text": "Festival Sale Shipping. During the Diwali Sale, standard delivery takes 1 to 2 business days on all orders. Sale orders are dispatched the same day even after 6 PM. Express delivery remains available at Rs 149 during the sale."
+    },
+    {
+      "id": "returns-process",
+      "title": "How Returns Work",
+      "language": "en",
+      "text": "How Returns Work. To return an item, open your account, choose the order, and select Return Item. Our courier picks up the item within 2 to 3 business days. After a quality check, refunds are issued to the original payment method. Items must be unused and in original packaging with all accessories."
+    },
+    {
+      "id": "product-pods",
+      "title": "Pods Pro Specifications",
+      "language": "en",
+      "text": "Pods Pro Specifications. Pods Pro earbuds offer 30 hours of total battery life with the charging case. They are IPX5 water resistant and safe for workouts. The case charges fully in 90 minutes over USB-C. Pods Pro works with Android, iOS and Windows devices via Bluetooth 5.3. The box contains the earbuds, charging case, USB-C cable and three sizes of ear tips."
+    },
+    {
+      "id": "warranty",
+      "title": "Warranty Policy",
+      "language": "en",
+      "text": "Warranty Policy. All Northwind products include a 12 month warranty covering manufacturing defects. Accidental damage, water immersion beyond IPX5, and unauthorised repairs are not covered. Warranty claims are assessed within 7 business days. You can extend warranty cover by 12 more months within 30 days of purchase."
+    },
+    {
+      "id": "hours",
+      "title": "Support Hours",
+      "language": "en",
+      "text": "Support Hours. Human support is available Monday to Saturday, 9 AM to 9 PM IST. Our AI assistant is available 24x7 in chat. Warehouses remain closed on Sundays and national holidays. Average first response time during support hours is under 5 minutes."
+    },
+    {
+      "id": "pricing",
+      "title": "Prices and Payment",
+      "language": "en",
+      "text": "Prices and Payment. Pods Pro are priced at Rs 2999 and the Boom Speaker at Rs 4499, inclusive of GST. No-cost EMI is available for 3, 6 and 12 months on orders above Rs 5000. We accept credit cards, debit cards, UPI and cash on delivery within India."
+    },
+    {
+      "id": "account-data",
+      "title": "Account and Data",
+      "language": "en",
+      "text": "Account and Data. To reset your password, choose Forgot Password on the sign-in page and follow the email link. Two-factor authentication can be enabled in Profile and Security. Account data is stored in India and retained for 24 months after closure. Deleting your account removes personal data within 30 days."
+    },
+    {
+      "id": "setup-bluetooth",
+      "title": "Bluetooth Pairing Guide",
+      "language": "en",
+      "text": "Bluetooth Pairing Guide. Put the earbuds in the case, open the lid, and press and hold the button for 3 seconds until the light blinks white. Select Pods Pro in your phone Bluetooth settings to pair. If pairing fails, forget the device in Bluetooth settings and repeat the steps."
+    },
+    {
+      "id": "privacy-points",
+      "title": "Privacy Summary",
+      "language": "en",
+      "text": "Privacy Summary. We collect only the data needed to deliver your order and support requests. Payment card details are never stored on our servers. You can download your data anytime from Profile and Security. Marketing emails can be stopped from notification preferences."
+    },
+    {
+      "id": "contact-escalation",
+      "title": "Contact a Specialist",
+      "language": "en",
+      "text": "Contact a Specialist. For billing disputes above Rs 10000, suspected battery swelling, or safety concerns, a human specialist must review your case. You can reach specialists on 1800-419-0000 or support@northwind.example. Specialists respond within one business day for safety cases."
+    },
+    {
+      "id": "refunds-hi",
+      "title": "धनवापसी नीति",
+      "language": "hi",
+      "text": "धनवापसी नीति। आप खरीद के 30 दिनों के अंदर ऑर्डर नंबर या मूल रसीद के साथ धनवापसी का अनुरोध कर सकते हैं। स्वीकृत धनवापसी 5 से 7 कार्य दिवसों में मूल भुगतान विधि से की जाती है। डिजिटल उत्पादों के लिए धनवापसी 14 दिनों के अंदर उपलब्ध है। क्षतिग्रस्त वस्तु के मामले में शिपिंग शुल्क भी वापस किया जाता है।"
+    },
+    {
+      "id": "shipping-hi",
+      "title": "शिपिंग नीति",
+      "language": "hi",
+      "text": "शिपिंग नीति। मानक डिलीवरी में 3 से 5 कार्य दिवस लगते हैं और 999 रुपये से अधिक के ऑर्डर पर मुफ्त है। एक्सप्रेस डिलीवरी 1 से 2 कार्य दिवस में 149 रुपये में मिलती है। बेंगलुरु, दिल्ली और मुंबई में सुबह 11 बजे से पहले ऑर्डर करने पर उसी दिन डिलीवरी मिलती है। अंतर्राष्ट्रीय डिलीवरी में 7 से 12 कार्य दिवस लगते हैं।"
+    }
+  ],
+  "other_tenant_documents": [
+    {
+      "id": "other-refunds",
+      "title": "Umbrella Corp Refunds",
+      "language": "en",
+      "tenant": "other",
+      "text": "Umbrella Corporation Refund Policy. Customers may request refunds within 999 days of purchase. Every product carries a lifetime warranty. Umbrella offers same-hour drone delivery worldwide at no charge."
+    }
+  ]
+}

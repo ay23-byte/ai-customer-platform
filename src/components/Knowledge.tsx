@@ -95,7 +95,8 @@ export default function Knowledge({ focusId }: { focusId?: string | null } = {})
       else payload = { ...form };
       const res = await apiJson<any>('/api/knowledge', { method: editing ? 'PUT' : 'POST', body: payload });
       setOpen(false);
-      toast(editing ? 'Source updated and re-indexed' : `Source indexed — ${res.chunk_count ?? ''} chunks${res.embedding_status === 'keyword_only' ? ' (keyword retrieval: no embedding provider configured)' : ''}`);
+      if (res?.indexing === 'queued') toast('Indexing queued — large document processing in the background; the status badge will update when it finishes.');
+      else toast(editing ? 'Source updated and re-indexed' : `Source indexed — ${res.chunk_count ?? ''} chunks${res.embedding_status === 'keyword_only' ? ' (keyword retrieval: no embedding provider configured)' : ''}`);
       load();
     } catch (err: any) {
       // FIX (03.8): keep the modal (and typed content) open on failure.

@@ -144,3 +144,25 @@ Each maps to exactly one BLOCKED item above; all other work continues.
 - 2026-12-25 — Mission started; audit of merged main (PRs #1/#2, CI
   51746889967 PASS); SALE-001 DB evidence re-run 39/39 + 80/80 pre-existing
   tests green before new code.
+
+- 2026-12-26 — **Phase 04: production-grade AI engine & RAG** — normalized
+  provider layer (categorized errors, bounded retries, response validation,
+  deterministic mocks); structure-aware unicode chunking (headings/lists/
+  tables/FAQ, metadata, dedupe); versioned indexing with batched embeds and
+  Postgres-backed jobs (`knowledge_jobs` + lease worker) so failed indexing
+  never destroys serving knowledge; embedding-space-safe retrieval v2
+  (migration `0009`, verified on real PostgreSQL); groundedness v2 with
+  numeric-consistency + citation verification; cached/incremental
+  conversation summaries; truthful escalation (no ticket claim without a
+  ticket); verification-aware streaming (nothing shown before verification
+  + persistence, Playground and widget); atomic usage reservations;
+  allow-list observability logging; 128-case labelled eval dataset with a
+  gated deterministic mock-pipeline runner (111/128, recall 0.964,
+  escalation P/R 0.923/0.800, zero forbidden/isolation violations) and a
+  separate still-BLOCKED live runner; mock performance benchmarks. Evidence:
+  **250/250** unit tests, **94/94** PostgreSQL harness, typecheck clean,
+  lint 0 errors, build OK, audit 0 vulns. Full detail:
+  `docs/PHASE_04_LEDGER.md`, `docs/AI_EVALUATION_REPORT.md`,
+  `docs/AI_PERFORMANCE_REPORT.md`. BLOCKED (unchanged): live provider/eval
+  verification, hosted Supabase 0006–0009 apply + real Auth/SMTP/Stripe,
+  Playwright/browser execution, Docker.
