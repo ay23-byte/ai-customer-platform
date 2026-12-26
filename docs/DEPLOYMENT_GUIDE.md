@@ -26,7 +26,7 @@ One codebase; the environment is chosen purely by env vars (`.env.example`).
 2. **Database:** apply migrations in order —
    local: `supabase db reset` (or `supabase migration up` on a project);
    hosted: `supabase link --project-ref … && supabase db push`, or paste
-   `supabase/migrations/0001..0006_*.sql` into the SQL editor in order.
+   `supabase/migrations/0001..0007_*.sql` into the SQL editor in order.
    Then run `supabase/tests/rls_isolation.sql` with psql against a *disposable*
    database to verify tenant isolation (see DATABASE_SCHEMA).
 3. **Env:** copy `.env.example` → `.env` (local) or set the same in Vercel →

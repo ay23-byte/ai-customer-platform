@@ -71,6 +71,25 @@ Each maps to exactly one BLOCKED item above; all other work continues.
 
 ## Change log
 
+- 2026-12-26 — **Phase 02 (database/auth/multi-tenancy)** on PR #4 branch:
+  full schema audit → migration `0007` (guarded NOT NULL tenancy, legacy
+  timestamp repair, invite cancel + pending-unique, usage FK, indexes,
+  column least-privilege, transfer/leave RPCs, advisory-locked
+  last-owner guard, profile repair/email-sync); auth reset-flow fix +
+  friendly error mapping + resend confirmation; export eq()-bug fixed
+  (batched, secrets excluded), PUT /api/me profile management,
+  sole-owner-safe account deletion (409), invite list/cancel/replace,
+  archive/restore, required delete confirmation; stats.js SQL counts +
+  windowed fetches; backup/restore scripts (sandbox round-trip proven).
+  Evidence: **136/136** unit tests, **79/79** PostgreSQL harness
+  (fresh + legacy upgrade + backfill/re-run + restore isolation),
+  typecheck/lint/build/audit clean. Docs: `PHASE_02_LEDGER.md`,
+  `AUTHENTICATION_GUIDE.md`, `RBAC_PERMISSION_MATRIX.md`,
+  `MULTI_TENANT_ARCHITECTURE.md`, `BACKUP_AND_RECOVERY.md`.
+  BLOCKED (unchanged): hosted Supabase apply + real-JWT paths, hosted
+  Auth/SMTP execution, Playwright/screenshots, Docker build. Phase 02
+  is *substantially* complete in-sandbox; formal completion needs the
+  hosted evidence in `docs/PHASE_02_LEDGER.md` §4.
 - 2026-12-26 — **Phase 01 (consolidation & stabilization)** on PR #4 branch:
   main merged (`8348629`, conflicts resolved losslessly); cross-platform
   `.env` loading (`scripts/env-file.mjs`, dev boots with/without `.env` —

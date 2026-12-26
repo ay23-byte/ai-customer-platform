@@ -131,3 +131,45 @@ user is throttled, wait for the window reset; counters live in
   (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`); values are never printed.
 - Use `--dry-run` first: it reports planned/skipped counts and writes nothing.
   `--embedder mock` is for offline rehearsal only (deterministic vectors).
+
+## Password reset link lands on the dashboard instead of “set new password”
+
+- Fixed in Phase 02: the app gate honors `?reset=1` even though the
+  recovery link also creates a session. If you see the dashboard,
+  you're on a pre-Phase-02 build (or the email link lost its query
+  string — request a fresh reset link).
+- After setting the new password you are signed out and must log in
+  with it (recovery sessions are not kept).
+
+## “Email not confirmed” at sign-in
+
+- Verify via the inbox link first, then sign in. The sign-in screen
+  offers **Resend confirmation email** in this state. Check spam;
+  confirmation mail requires SMTP configured on the Supabase project
+  (hosted setup — see `docs/AUTHENTICATION_GUIDE.md`).
+
+## Invite acceptance says “invalid or expired invite”
+
+- Causes: token already used (single-use), cancelled by an admin,
+  expired (7 days), or the signed-in account email differs from the
+  invited email. Ask an admin to cancel/reissue from Team → Invitations.
+
+## Account deletion returns `sole_owner_blocked` (409)
+
+- You are the only owner of the listed workspaces. Transfer ownership
+  (Team → member → “Make owner”), or delete/archive those workspaces
+  first (Settings danger zone), then retry account deletion.
+
+## Cannot transfer ownership / leave workspace errors
+
+- Transfer: only the current owner can transfer, and the target must
+  already be a workspace member.
+- Leave: the sole owner cannot leave — transfer ownership first.
+  Both operations are transactional; an error means nothing changed.
+
+## Workspace export looks incomplete
+
+- Tables are capped at 20,000 rows each (flagged under `truncated[]`
+  in the JSON). Knowledge chunks export content/metadata **without**
+  embedding vectors (re-embed after import). API keys, webhook signing
+  secrets and invite tokens are never exported, by design.

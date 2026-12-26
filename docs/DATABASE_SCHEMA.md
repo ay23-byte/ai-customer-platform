@@ -56,6 +56,34 @@ are executable by nobody directly; triggers still fire. Default privileges
 for future `public` objects follow the same posture. The migration is
 role-existence guarded, so it applies on Supabase and vanilla Postgres alike.
 
+## Phase 02 hardening (0007)
+
+- `profiles.avatar_url` (https-only check), `preferences` (object jsonb);
+  `sync_profile_email` trigger keeps `profiles.email` in sync with
+  `auth.users`.
+- `workspace_invites.cancelled_at` + partial unique index
+  `invites_pending_uniq` (one pending invite per workspace+email).
+- `workspace_members.updated_at` (+ touch trigger).
+- Tenant `workspace_id` NOT NULL on agents/bot_settings/subscriptions/
+  invoices/knowledge_sources/conversations/messages — **guarded**: legacy
+  DBs with NULLs get a NOTICE instead of a failure; backfill NULLs to a
+  default workspace, then re-run 0007 to enforce (harness-proven).
+- Legacy tables gain missing `created_at`/`updated_at` (0004 touch
+  triggers previously broke UPDATEs on legacy-upgraded rows).
+- `usage_events.conversation_id` FK → conversations `ON DELETE SET NULL`
+  (added NOT VALID, validated when orphan-free).
+- Indexes: `conv_ws_assignee_idx`, `tickets_ws_assignee_idx`,
+  `ks_ws_status_created_idx`, `usage_conv_idx`, `kc_reindex_idx`.
+- RPCs: `create_workspace`/`accept_workspace_invite` repair missing
+  profile rows; accept rejects cancelled + owner-role invites; new
+  `transfer_workspace_ownership` and `leave_workspace`;
+  `guard_last_owner` serializes via `pg_advisory_xact_lock`.
+- Column privileges: clients may update only
+  `profiles(display_name, avatar_url, preferences)`,
+  `workspace_members(role)`, `workspaces(name, slug, deleted_at, updated_at)`;
+  select-only tables (subscriptions, invoices, usage_events, audit_logs,
+  knowledge_chunks) have no client write grants; messages immutable.
+
 ## RLS (0003)
 
 RLS enabled on all tables. Helpers (SECURITY DEFINER, `search_path=''`):

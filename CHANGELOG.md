@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased — Phase 02: Database, Authentication & Multi-Tenant Architecture (2026-12-26)
+
+Full schema audit repairs (migration `0007`): guarded NOT NULL tenancy,
+legacy timestamp columns, invite cancellation + pending-unique index,
+usage FK, query indexes, column-level least privilege, atomic
+ownership-transfer/leave RPCs, advisory-locked last-owner guard,
+profile repair + email sync. Auth: password-reset dead-end fixed,
+friendly error mapping with resend-confirmation, session hardening.
+API: export scoping bug fixed with batched bounded exports, profile
+management (PUT /api/me), sole-owner-safe account deletion, invite
+list/cancel/replace, archive/restore, SQL-count analytics. Ops:
+guarded backup/restore scripts (`scripts/backup-db.sh`,
+`scripts/restore-db.sh`). Evidence: 136/136 unit tests, 79/79
+PostgreSQL harness checks, typecheck/lint/build/audit clean. Hosted
+Supabase/Auth/SMTP verification, Playwright execution, and Docker build
+remain BLOCKED pending staging credentials — see
+`docs/PHASE_02_LEDGER.md`, `docs/AUTHENTICATION_GUIDE.md`,
+`docs/RBAC_PERMISSION_MATRIX.md`, `docs/MULTI_TENANT_ARCHITECTURE.md`,
+`docs/BACKUP_AND_RECOVERY.md`.
+
 ## Unreleased — Phase 01: Code Consolidation & Engineering Stabilization (2026-12-26)
 
 Branch consolidation (main PR #5/#6 integrated with PR #4, no functional loss);
