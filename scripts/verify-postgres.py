@@ -26,6 +26,7 @@ import pathlib
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 import uuid
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -213,7 +214,7 @@ def apply_sql_file(cur, path):
     cur.execute(sql)
 
 
-def apply_migrations(cur, simulate_supabase_defaults=False):
+def apply_migrations(cur, simulate_supabase_defaults=False, names_filter=None):
     # Supabase platform default privileges apply when an object is CREATED,
     # i.e. before any REVOKE later in migration order. Simulate faithfully:
     # grant defaults on already-existing objects BEFORE each file runs, so
@@ -221,6 +222,8 @@ def apply_migrations(cur, simulate_supabase_defaults=False):
     # Objects revoked by an earlier file are excluded from later blanket
     # grants (defaults never re-apply to existing objects on a real project).
     migs = sorted((ROOT / "supabase/migrations").glob("*.sql"))
+    if names_filter is not None:
+        migs = [m for m in migs if names_filter(m.name)]
     for m in migs:
         before = None
         if simulate_supabase_defaults:
@@ -948,6 +951,166 @@ def main():
                 rcur.execute("select count(*) from public.knowledge_sources where workspace_id=%s", (str(ws_a),))
                 check("restored DB still isolates tenants", rcur.fetchone()[0] == 0)
             dump.unlink(missing_ok=True)
+
+        # ================= 0012: permission reproducibility =================
+        # Regression suite for the FINAL HOTFIX. Reproduces the hosted-install
+        # failure mode (migrations applied WITHOUT platform creation-time
+        # default privileges, then grants missing/damaged) and proves 0012
+        # reconciles the full 0006-as-refined-by-0007..0011 matrix.
+        def _db_uri(base, name):
+            parts = urllib.parse.urlparse(base)
+            return urllib.parse.urlunparse(parts._replace(path="/" + name))
+
+        def _tp(cur, role, table, priv):
+            cur.execute("select has_table_privilege(%s, %s, %s)", (role, "public." + table, priv))
+            return cur.fetchone()[0]
+
+        def _cp(cur, role, table, col):
+            cur.execute("select has_column_privilege(%s, %s, %s, 'UPDATE')", (role, "public." + table, col))
+            return cur.fetchone()[0]
+
+        def _fp(cur, role, sig):
+            cur.execute("select has_function_privilege(%s, %s, 'EXECUTE')", (role, sig))
+            return cur.fetchone()[0]
+
+        _CRUD = ["workspace_invites", "agents", "bot_settings", "integrations",
+                 "api_keys", "webhook_endpoints", "widget_configurations",
+                 "processed_webhook_events", "knowledge_sources", "conversations",
+                 "tickets", "integration_connections", "event_outbox",
+                 "webhook_deliveries", "incoming_events", "email_deliveries", "sync_runs"]
+        _SELONLY = ["subscriptions", "invoices", "usage_events", "audit_logs",
+                    "knowledge_chunks", "knowledge_jobs"]
+
+        def _matrix_problems(cur):
+            bad = []
+            for t in _CRUD:
+                for priv in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                    if not _tp(cur, "authenticated", t, priv):
+                        bad.append(f"authenticated {priv} {t}")
+            for t in _SELONLY:
+                if not _tp(cur, "authenticated", t, "SELECT"):
+                    bad.append(f"authenticated SELECT {t}")
+                for priv in ("INSERT", "UPDATE", "DELETE"):
+                    if _tp(cur, "authenticated", t, priv):
+                        bad.append(f"authenticated {priv} {t} (must be revoked)")
+            # column-restricted tables (0007)
+            if _tp(cur, "authenticated", "profiles", "UPDATE"):
+                bad.append("profiles table UPDATE (must be column-only)")
+            if _tp(cur, "authenticated", "profiles", "DELETE"):
+                bad.append("profiles DELETE (must be revoked)")
+            if not _cp(cur, "authenticated", "profiles", "display_name"):
+                bad.append("profiles UPDATE(display_name) missing")
+            if _cp(cur, "authenticated", "profiles", "email"):
+                bad.append("profiles UPDATE(email) must be denied")
+            if _tp(cur, "authenticated", "workspace_members", "UPDATE"):
+                bad.append("workspace_members table UPDATE (must be column-only)")
+            if not _cp(cur, "authenticated", "workspace_members", "role"):
+                bad.append("workspace_members UPDATE(role) missing")
+            if _cp(cur, "authenticated", "workspace_members", "workspace_id"):
+                bad.append("workspace_members UPDATE(workspace_id) must be denied")
+            if _tp(cur, "authenticated", "workspaces", "UPDATE"):
+                bad.append("workspaces table UPDATE (must be column-only)")
+            if not _cp(cur, "authenticated", "workspaces", "name"):
+                bad.append("workspaces UPDATE(name) missing")
+            if _cp(cur, "authenticated", "workspaces", "created_at"):
+                bad.append("workspaces UPDATE(created_at) must be denied")
+            if not _tp(cur, "authenticated", "messages", "INSERT"):
+                bad.append("messages INSERT missing")
+            if _tp(cur, "authenticated", "messages", "UPDATE") or _tp(cur, "authenticated", "messages", "DELETE"):
+                bad.append("messages UPDATE/DELETE must be revoked")
+            # server-only table
+            for priv in ("SELECT", "INSERT", "UPDATE", "DELETE"):
+                if _tp(cur, "authenticated", "rate_limit_windows", priv):
+                    bad.append(f"authenticated {priv} rate_limit_windows (server-only)")
+                if not _tp(cur, "service_role", "rate_limit_windows", priv):
+                    bad.append(f"service_role {priv} rate_limit_windows missing")
+            if not _tp(cur, "service_role", "knowledge_chunks", "INSERT"):
+                bad.append("service_role INSERT knowledge_chunks missing")
+            # anon: nothing anywhere
+            cur.execute("select count(*) from information_schema.table_privileges where table_schema='public' and grantee='anon'")
+            if cur.fetchone()[0] != 0:
+                bad.append("anon holds table privileges")
+            # RPCs
+            if not _fp(cur, "authenticated", "match_knowledge_chunks(uuid, vector, text, int, text, uuid)"):
+                bad.append("authenticated EXECUTE match_knowledge_chunks(6-arg) missing")
+            if _fp(cur, "authenticated", "consume_rate_limit(text, int, int)"):
+                bad.append("authenticated EXECUTE consume_rate_limit must be denied")
+            if not _fp(cur, "service_role", "consume_rate_limit(text, int, int)"):
+                bad.append("service_role EXECUTE consume_rate_limit missing")
+            if _fp(cur, "authenticated", "claim_knowledge_job(int)"):
+                bad.append("authenticated EXECUTE claim_knowledge_job must be denied")
+            if _fp(cur, "authenticated", "reserve_ai_message(uuid, timestamptz, int, jsonb)"):
+                bad.append("authenticated EXECUTE reserve_ai_message must be denied")
+            if not _fp(cur, "authenticated", "create_workspace(text)"):
+                bad.append("authenticated EXECUTE create_workspace missing")
+            if _fp(cur, "authenticated", "guard_last_owner()"):
+                bad.append("authenticated EXECUTE guard_last_owner must be denied")
+            return bad
+
+        with psycopg.connect(uri, autocommit=True) as mconn:
+            mconn.execute("create database perm_fresh")
+            mconn.execute("create database perm_upgrade")
+
+        # ---- FRESH install with automatic (platform default) grants OFF ----
+        with psycopg.connect(_db_uri(uri, "perm_fresh"), autocommit=True) as fconn:
+            fcur = fconn.cursor()
+            fcur.execute(STUB_PGCRYPTO)
+            fcur.execute(STUB_AUTH)
+            fnames = apply_migrations(fcur, simulate_supabase_defaults=False)
+            check("0012 fresh: migrations incl. 0012 applied (defaults off)",
+                  any(n.startswith("0012") for n in fnames), fnames[-1] if fnames else "none")
+            problems = _matrix_problems(fcur)
+            check("0012 fresh: intended privilege matrix holds without platform defaults",
+                  not problems, "; ".join(problems[:4]))
+            # functional: owner flow under RLS + column restrictions
+            PU = uuid.UUID("11111111-1111-1111-1111-111111111111")
+            fcur.execute("insert into auth.users(id,email) values (%s,'perm-fresh@example.test')", (PU,))
+            as_user(fcur, PU)
+            fcur.execute("select id from public.create_workspace('Perm Fresh WS')")
+            pws = fcur.fetchone()[0]
+            fcur.execute("insert into public.knowledge_sources(workspace_id,title,content,status) values (%s,'t','c','ready') returning id", (pws,))
+            psrc = fcur.fetchone()[0]
+            fcur.execute("update public.profiles set display_name='Perm User' where id=%s", (PU,))
+            col_ok = True
+            try:
+                fcur.execute("update public.profiles set email='evil@example.test' where id=%s", (PU,))
+                col_ok = False
+            except Exception:
+                col_ok = True
+            as_superuser(fcur)
+            check("0012 fresh: owner inserts knowledge source under RLS", psrc is not None)
+            check("0012 fresh: column UPDATE granted, forbidden column denied", col_ok)
+            fcur.execute("set role service_role")
+            fcur.execute("insert into public.knowledge_chunks(workspace_id,knowledge_source_id,chunk_index,content,embedding) values (%s,%s,0,'chunk',%s::vector)", (pws, psrc, vec()))
+            fcur.execute("select count(*) from public.knowledge_chunks where workspace_id=%s", (pws,))
+            check("0012 fresh: service_role writes chunks (server-side path)", fcur.fetchone()[0] == 1)
+            fcur.execute("reset role")
+
+        # ---- UPGRADE path: pre-0012 hosted install, damaged, then repaired ----
+        with psycopg.connect(_db_uri(uri, "perm_upgrade"), autocommit=True) as uconn:
+            ucur = uconn.cursor()
+            ucur.execute(STUB_PGCRYPTO)
+            ucur.execute(STUB_AUTH)
+            unames = apply_migrations(ucur, simulate_supabase_defaults=False,
+                                      names_filter=lambda n: not n.startswith("0012"))
+            check("0012 upgrade: pre-hotfix schema at 0011 (defaults off)",
+                  len(unames) == 11 and unames[-1].startswith("0011"), unames[-1] if unames else "none")
+            # simulate the hosted damage operators had to repair by hand
+            for t in ("knowledge_sources", "knowledge_chunks", "widget_configurations",
+                      "bot_settings", "conversations", "messages", "tickets",
+                      "workspaces", "workspace_members"):
+                ucur.execute(f"revoke all on public.{t} from authenticated")
+            ucur.execute("revoke all on function public.match_knowledge_chunks(uuid, vector, text, int, text, uuid) from authenticated")
+            ucur.execute("revoke all on public.knowledge_chunks from service_role")
+            reproduced = (not _tp(ucur, "authenticated", "knowledge_sources", "INSERT")
+                          and not _fp(ucur, "authenticated", "match_knowledge_chunks(uuid, vector, text, int, text, uuid)"))
+            check("0012 upgrade: hosted permission failure reproduced pre-repair", reproduced)
+            apply_sql_file(ucur, ROOT / "supabase/migrations/0012_hosted_permissions_reconciliation.sql")
+            problems = _matrix_problems(ucur)
+            check("0012 upgrade: matrix fully restored by 0012", not problems, "; ".join(problems[:4]))
+            apply_sql_file(ucur, ROOT / "supabase/migrations/0012_hosted_permissions_reconciliation.sql")
+            problems2 = _matrix_problems(ucur)
+            check("0012 upgrade: idempotent re-apply", not problems2, "; ".join(problems2[:4]))
     finally:
         try:
             server.cleanup()

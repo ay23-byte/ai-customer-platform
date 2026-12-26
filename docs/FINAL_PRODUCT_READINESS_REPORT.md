@@ -48,3 +48,23 @@ product is **transfer-ready conditional on** (a) the licence/eligibility
 decisions above and (b) operator-run hosted verification of the BLOCKED
 items. Nothing in this report upgrades an externally-unverified item to
 "verified", and no readiness percentage is asserted.
+
+
+## 8. Post-1.0.0 hotfix — permission reproducibility (migration 0012)
+
+A hosted install needed manual dashboard GRANT repairs (automatic
+creation-time table grants were disabled). **Migration
+`0012_hosted_permissions_reconciliation.sql`** re-asserts the intended
+least-privilege matrix (0006 as refined by 0007–0011) idempotently and
+role-guarded, referencing only current signatures (the six-parameter
+`match_knowledge_chunks` from 0009; 0006 is never replayed). It preserves
+all RLS policies, 0007's column-level update restrictions, 0009's
+service-role-only job/RPC posture, and 0010's credential handling; anon
+and PUBLIC hold nothing. A Vitest discovery fix (pin to `tests/`) was made
+alongside: the buyer-package staging tree otherwise duplicated the suite
+in-tree.
+
+Evidence: `scripts/verify-postgres.py` now **116/116** (was 107) — matrix
+holds on a defaults-off fresh install; a deliberately damaged pre-0012
+hosted schema is restored by 0012 and re-application is idempotent.
+Typecheck/lint/audit clean; 388/388 tests preserved; build ok.

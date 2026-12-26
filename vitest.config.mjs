@@ -36,6 +36,11 @@ export default mergeConfig(
   defineConfig({
     test: {
       env: HERMETIC_ENV,
+      // Pin discovery to THIS repo's tests/: the buyer-package staging
+      // tree (dist-buyer/01-Source-Code) contains a full source copy, and
+      // Vitest's default glob would otherwise execute that duplicate
+      // suite (found in the 0012 hotfix: 776 = 2x388 tests).
+      include: ['tests/**/*.test.{js,mjs,ts,tsx}'],
     },
   }),
 );

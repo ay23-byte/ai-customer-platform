@@ -52,7 +52,7 @@ webhook billing (state changes only from signature-verified webhooks).
 
 | Category | Items |
 |---|---|
-| **Fully implemented & tested** (deterministic evidence, Phase 07/08) | Core product above: auth/RBAC logic, workspaces, agents, knowledge pipeline (incl. crafted PDF/DOCX fixtures), RAG + escalation + ticketing lifecycle, widget, analytics, usage metering, billing logic (mocked Stripe), API-key/webhook machinery (mocked transports), workers, security controls (RLS, rate limits, SSRF guards, audit), DB migrations 0001–0011 on real PostgreSQL, backup/restore scripts |
+| **Fully implemented & tested** (deterministic evidence, Phase 07/08) | Core product above: auth/RBAC logic, workspaces, agents, knowledge pipeline (incl. crafted PDF/DOCX fixtures), RAG + escalation + ticketing lifecycle, widget, analytics, usage metering, billing logic (mocked Stripe), API-key/webhook machinery (mocked transports), workers, security controls (RLS, rate limits, SSRF guards, audit), DB migrations 0001–0012 on real PostgreSQL, backup/restore scripts |
 | **Implemented but externally unverified** | Hosted Supabase Auth email flows; live AI inference/embedding quality in any language; live Stripe checkout→subscription round-trip; real SMTP delivery; live connector stores/channels (Shopify/WooCommerce/WordPress/Slack/WhatsApp) — all need operator accounts/keys on staging |
 | **Optional integrations** (need separate setup + authorisation) | Stripe billing, outbound/inbound webhooks, REST API keys, each connector, custom SMTP, Google OAuth |
 | **Future roadmap** (not in this release) | See `docs/PRODUCT_ROADMAP.md` — e.g. enterprise SSO, native mobile apps, advanced reporting; nothing there is promised as shipped |

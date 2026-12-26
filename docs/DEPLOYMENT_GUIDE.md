@@ -92,8 +92,23 @@ both (no raw-Postgres app backend):
   `scripts/server.mjs`). Docker verification is operator-blocked in the
   authoring sandbox; follow the documented procedure and record evidence.
 
-Migrations now run `0001..0010` (Phase 04 AI/RAG `0009`, Phase 05
-integrations `0010` added since the steps above were written).
+Migrations now run `0001..0012` (Phase 04 AI/RAG `0009`, Phase 05
+integrations `0010`; `0011` is the Phase 08 workspace-delete guard;
+`0012` is the post-1.0.0 permission-reconciliation hotfix).
+
+> **Permission-reproducibility note (hotfix 0012).** Hosted installs that
+> required manual dashboard GRANT repairs (automatic creation-time table
+> grants disabled, or partial statements failing silently in an SQL editor)
+> converge with **0012_hosted_permissions_reconciliation.sql**: re-applying
+> migrations 0001–0012 — or running 0012 alone on an existing install —
+> idempotently re-asserts the intended least-privilege matrix (0006 as
+> refined by 0007–0011). **Do not replay 0006 alone**: it references the old
+> four-parameter `match_knowledge_chunks` signature that 0009 dropped.
+> 0012 references only current signatures, never alters RLS policies,
+> preserves 0007's column-level update restrictions and 0010's
+> server-only credential posture, and nothing in anon/PUBLIC is granted.
+> Verified by `scripts/verify-postgres.py` (defaults-off fresh install +
+> damaged-hosted-upgrade repair + idempotence).
 `GET /api/health` also reports `version` and `database_reachable`
 (2s-bounded probe) — use `database_reachable` for readiness, process
 liveness for liveness. Release/rollback: `docs/RELEASE_RUNBOOK.md`;
