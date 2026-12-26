@@ -24,7 +24,8 @@ export function defineConnector(def) {
     docs: def.docs || null,
     // Optional behaviour (injected fetch / transport in tests):
     testConnection: def.testConnection || null,   // async ({ db, workspaceId, connection, credentials, fetchImpl }) -> { ok, detail? }
-    sync: def.sync || null,                        // async ({...}) -> records[] (used by sync.js)
+    syncPage: def.syncPage || null,                // async ({...cursor}) -> { items, nextCursor } (sync.js engine)
+    applyItem: def.applyItem || null,              // async ({...item}) -> 'created'|'updated'|'deleted'|'skipped'
     handleIncoming: def.handleIncoming || null,    // async ({...}) -> normalized events[]
     verifyIncoming: def.verifyIncoming || null,    // ({ req, rawBody, connection, credentials }) -> bool
     notify: def.notify || null,                    // async ({...}) -> { ok, detail? }

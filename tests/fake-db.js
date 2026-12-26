@@ -10,9 +10,18 @@ const UNIQUE = {
   email_deliveries: [['workspace_id', 'dedupe_key']],
   api_keys: [['key_hash']],
   integration_connections: [['workspace_id', 'connector']],
+  incoming_events: [['connector', 'workspace_id', 'external_event_id']],
 };
 
 let counter = 0;
+
+function resolvePath(row, col) {
+  const m = /^(\w+)(?:->>(\w+))?$/.exec(col);
+  if (!m) return row[col];
+  if (!m[2]) return row[m[1]];
+  const base = row[m[1]];
+  return base && typeof base === 'object' ? base[m[2]] : undefined;
+}
 
 class Builder {
   constructor(db, table) {
@@ -36,9 +45,9 @@ class Builder {
   insert(row) { this.op = 'insert'; this.payload = Array.isArray(row) ? row : [row]; return this; }
   update(patch) { this.op = 'update'; this.payload = patch; return this; }
   delete() { this.op = 'delete'; return this; }
-  eq(col, val) { this.filters.push((r) => r[col] === val); return this; }
+  eq(col, val) { this.filters.push((r) => resolvePath(r, col) === val); return this; }
   neq(col, val) { this.filters.push((r) => r[col] !== val); return this; }
-  in(col, vals) { this.filters.push((r) => vals.includes(r[col])); return this; }
+  in(col, vals) { this.filters.push((r) => vals.includes(resolvePath(r, col))); return this; }
   lte(col, val) { this.filters.push((r) => String(r[col]) <= String(val)); return this; }
   gte(col, val) { this.filters.push((r) => String(r[col]) >= String(val)); return this; }
   gt(col, val) { this.filters.push((r) => String(r[col]) > String(val)); return this; }
