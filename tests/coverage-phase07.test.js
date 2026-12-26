@@ -400,6 +400,41 @@ describe('connector contracts: wordpress / woocommerce / website (07.3)', () => 
     const page = await woocommerce.syncPage({ connection: conn, credentials: creds, cursor: null, fetchImpl: wpFetch({}, [{ id: 1, name: 'Mug' }]) });
     expect(page.items[0].name).toBe('Mug');
   });
+  it('woocommerce syncPage paginates, errors map, applyItem renders product text into knowledge', async () => {
+    const conn = { config: { store_url: 'https://shop.example.com' } };
+    const creds = { consumer_key: 'ck', consumer_secret: 'cs' };
+    await expect(woocommerce.syncPage({ connection: { config: {} }, credentials: creds, fetchImpl: wpFetch({}, []) }))
+      .rejects.toThrow(/store_url is not configured/);
+    await expect(woocommerce.syncPage({ connection: conn, credentials: creds, fetchImpl: wpFetch({}, {}, false, 503) }))
+      .rejects.toThrow(/503/);
+    const fifty = await woocommerce.syncPage({
+      connection: conn, credentials: creds, cursor: { page: 2 },
+      fetchImpl: wpFetch({}, Array.from({ length: 50 }, (_, i) => ({ id: i }))),
+    });
+    expect(fifty.nextCursor).toEqual({ page: 3 });
+    const db = new FakeDb({});
+    const item = {
+      id: 42, name: 'Trail Mug', sku: 'TM-42', price: '19.99', stock_status: 'instock',
+      short_description: '<p>Insulated <b>steel</b> mug</p>', permalink: 'https://shop.example.com/p/tm-42',
+      attributes: [{ name: 'Size', options: ['350ml', '500ml'] }, { name: 'Color', options: ['Red'] }],
+    };
+    await woocommerce.applyItem({ db, workspaceId: WS, item });
+    const rows = db.rows('knowledge_sources');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].workspace_id).toBe(WS);
+    const content = rows[0].content || rows[0].text || '';
+    expect(content).toContain('Trail Mug');
+    expect(content).toContain('SKU TM-42');
+    expect(content).toContain('Size: 350ml, 500ml');
+    expect(content).toContain('Insulated');
+    expect(content).not.toContain('<b>');
+  });
+  it('connectors/index.js registers every shipped connector (07.3)', async () => {
+    await import('../api/_lib/integrations/connectors/index.js');
+    const { listConnectors } = await import('../api/_lib/integrations/registry.js');
+    const types = listConnectors().map((c) => c.type).sort();
+    expect(types).toEqual(['email', 'generic', 'shopify', 'slack', 'website', 'whatsapp', 'woocommerce', 'wordpress']);
+  });
   it('website testConnection reflects widget_configurations state', async () => {
     const missing = new FakeDb({});
     expect((await website.testConnection({ db: missing, workspaceId: WS })).ok).toBe(false);

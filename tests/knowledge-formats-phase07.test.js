@@ -78,7 +78,7 @@ function minimalPdf(text) {
   pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
   for (let i = 1; i <= objs.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
   pdf += `trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xrefPos}\n%%EOF`;
-  return Buffer.from(pdf);
+  return Buffer.from(new TextEncoder().encode(pdf).buffer); // exact-size buffer (pool views trigger pdf.js xref bugs)
 }
 
 describe('knowledge format fixtures (07.7)', () => {

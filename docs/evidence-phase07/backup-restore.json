@@ -1,0 +1,95 @@
+{
+  "rehearsal": "backup/restore via shipped scripts on disposable pgserver (synthetic data)",
+  "postgres_version": "PostgreSQL 16.2 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 10.2.1 20210130 (Red Hat 10.2.1-11), 64-bit",
+  "migrations_applied": [
+    "0001_core.sql",
+    "0002_knowledge_conversations.sql",
+    "0003_rls.sql",
+    "0004_rpcs_and_triggers.sql",
+    "0005_rate_limits.sql",
+    "0006_least_privilege_grants.sql",
+    "0007_phase02_hardening.sql",
+    "0008_tickets_pending_widget_options.sql",
+    "0009_phase04_ai_rag.sql",
+    "0010_phase05_integrations.sql"
+  ],
+  "source_counts": {
+    "profiles": 1,
+    "workspaces": 1,
+    "workspace_members": 1,
+    "knowledge_sources": 2,
+    "knowledge_chunks": 3
+  },
+  "restored_counts": {
+    "profiles": 1,
+    "workspaces": 1,
+    "workspace_members": 1,
+    "knowledge_sources": 2,
+    "knowledge_chunks": 3
+  },
+  "rls_policies_source": 40,
+  "dump_bytes": 134798,
+  "checks": [
+    {
+      "check": "migrations applied to source",
+      "pass": true,
+      "detail": "0001_core.sql, 0002_knowledge_conversations.sql, 0003_rls.sql, 0004_rpcs_and_triggers.sql, 0005_rate_limits.sql, 0006_least_privilege_grants.sql, 0007_phase02_hardening.sql, 0008_tickets_pending_widget_options.sql, 0009_phase04_ai_rag.sql, 0010_phase05_integrations.sql"
+    },
+    {
+      "check": "synthetic data seeded",
+      "pass": true,
+      "detail": "{'profiles': 1, 'workspaces': 1, 'workspace_members': 1, 'knowledge_sources': 2, 'knowledge_chunks': 3}"
+    },
+    {
+      "check": "backup-db.sh exit 0 + dump written",
+      "pass": true,
+      "detail": "['next: move /tmp/resolveai-backups-m5cwt6uh/resolveai-20261226T090713Z.dump to encrypted/off-host storage and test-listen with scripts/restore-db.sh --dry-run']"
+    },
+    {
+      "check": "SHA-256 sidecar verifies",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "restore --dry-run lists contents, exit 0",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "restore refuses mismatched CONFIRM_RESTORE",
+      "pass": true,
+      "detail": "exit=2"
+    },
+    {
+      "check": "restore into empty database exit 0",
+      "pass": true,
+      "detail": "ok"
+    },
+    {
+      "check": "row counts identical after restore",
+      "pass": true,
+      "detail": "src={'profiles': 1, 'workspaces': 1, 'workspace_members': 1, 'knowledge_sources': 2, 'knowledge_chunks': 3} dst={'profiles': 1, 'workspaces': 1, 'workspace_members': 1, 'knowledge_sources': 2, 'knowledge_chunks': 3}"
+    },
+    {
+      "check": "workspace row round-trips",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "RLS policies restored",
+      "pass": true,
+      "detail": "policies=src=40"
+    },
+    {
+      "check": "pgvector extension restored",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "hybrid retrieval RPC works post-restore",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "overall_pass": true
+}
