@@ -78,12 +78,34 @@ end $$;
 def _priv_snapshot(cur):
     """(kind, object, grantee, privilege) rows for public tables/routines."""
     rows = set()
-    cur.execute("select table_name, grantee, privilege_type from information_schema.table_privileges where table_schema='public'")
+    # Read raw ACLs (relacl/proacl), NOT information_schema: table_privileges
+    # conflates column-level grants with table-level ones, which would hide
+    # 0007's table-level UPDATE revocation on profiles/members/workspaces
+    # (the column grants keep an UPDATE row visible there). ACL diffs must
+    # reflect table-level privileges only for the exclusion logic to work.
+    cur.execute("""select c.relname,
+        case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+        a.privilege_type
+        from pg_catalog.pg_class c, aclexplode(c.relacl) a
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')""")
     for tbl, grantee, priv in cur.fetchall():
         rows.add(("table", tbl, grantee, priv))
-    cur.execute("select routine_name, grantee, privilege_type from information_schema.routine_privileges where routine_schema='public'")
+    cur.execute("""select p.proname,
+        case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+        a.privilege_type
+        from pg_catalog.pg_proc p, aclexplode(p.proacl) a
+        where p.pronamespace = 'public'::regnamespace""")
     for fn, grantee, priv in cur.fetchall():
         rows.add(("routine", fn, grantee, priv))
+    cur.execute("""select c.relname, att.attname,
+        case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+        a.privilege_type
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_attribute att on att.attrelid = c.oid and att.attnum > 0
+        cross join lateral aclexplode(att.attacl) a
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')""")
+    for tbl, col, grantee, priv in cur.fetchall():
+        rows.add(("column", f"{tbl}.{col}", grantee, priv))
     return rows
 
 
@@ -105,9 +127,15 @@ def _routine_signatures(cur, names):
     return [f"{name}({args})" for _spec, name, args in cur.fetchall()]
 
 
-# (kind, object, grantee) privileges a migration deliberately revoked: the
-# harness blanket grant (Supabase creation-time defaults stand-in) must never
-# re-grant these in later files. Tracked across apply_migrations calls.
+# (kind, object, grantee, privilege) privileges a migration deliberately
+# revoked: the harness blanket grant (Supabase creation-time defaults
+# stand-in) must never re-grant these in later files. Tracked across
+# apply_migrations calls. Per-PRIVILEGE granularity (Phase 03 fix): the old
+# per-object exclusion revoked ALL privileges on an object once any one was
+# revoked, which only appeared to work while 0007 was the last migration
+# (it re-granted everything it touched). A later migration that revokes
+# nothing (0008) exposed the over-revocation. Real creation-time defaults
+# never re-apply to existing objects, so earlier explicit grants persist.
 _sim_excluded = set()
 _SIM_GRANTEES = {"authenticated", "anon", "PUBLIC"}
 
@@ -121,22 +149,58 @@ def grant_supabase_defaults(cur):
     # immediately after the blanket grant (per grantee, so explicit grants
     # to other roles survive): re-applying defaults to existing objects
     # would not reproduce real platform behaviour.
+    # GRANT ALL ON TABLE wipes column-level ACLs in PostgreSQL; creation-time
+    # defaults would never do that. Capture column grants first and restore
+    # them after the blanket grant (minus deliberately revoked ones below).
+    col_before = {}
+    cur.execute("""select c.relname, att.attname,
+        case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end,
+        a.privilege_type
+        from pg_catalog.pg_class c
+        join pg_catalog.pg_attribute att on att.attrelid = c.oid and att.attnum > 0
+        cross join lateral aclexplode(att.attacl) a
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v')""")
+    for _tbl, _col, _g, _priv in cur.fetchall():
+        col_before.setdefault((_tbl, _col, _g), set()).add(_priv)
     cur.execute("grant all on all tables in schema public to authenticated, anon")
     cur.execute("grant all on all sequences in schema public to authenticated, anon")
     cur.execute("grant all on all functions in schema public to authenticated, anon")
+    # group excluded privileges per (object, grantee): {obj: {grantee: {privs}}}
     tbl_revokes = {}
     fn_revokes = {}
-    for kind, obj, grantee in _sim_excluded:
+    for kind, obj, grantee, priv in _sim_excluded:
         if grantee not in _SIM_GRANTEES:
             continue
-        (tbl_revokes if kind == "table" else fn_revokes).setdefault(obj, set()).add(grantee)
-    for tbl, grantees in tbl_revokes.items():
-        cur.execute(f'revoke all on table public."{tbl}" from ' + ", ".join("public" if g == "PUBLIC" else g for g in sorted(grantees)))
+        (tbl_revokes if kind == "table" else fn_revokes).setdefault(obj, {}).setdefault(grantee, set()).add(priv)
+    for tbl, by_grantee in tbl_revokes.items():
+        for grantee, privs in sorted(by_grantee.items()):
+            g = "public" if grantee == "PUBLIC" else grantee
+            cur.execute(f'revoke {", ".join(sorted(privs))} on table public."{tbl}" from {g}')
     sig_by_name = {s.split("(", 1)[0]: s for s in _routine_signatures(cur, set(fn_revokes))}
-    for fn, grantees in fn_revokes.items():
+    for fn, by_grantee in fn_revokes.items():
         sig = sig_by_name.get(fn)
         if sig:
-            cur.execute(f"revoke all on function public.{sig} from " + ", ".join("public" if g == "PUBLIC" else g for g in sorted(grantees)))
+            for grantee, privs in sorted(by_grantee.items()):
+                g = "public" if grantee == "PUBLIC" else grantee
+                cur.execute(f"revoke {', '.join(sorted(privs))} on function public.{sig} from {g}")
+    # Column-level: revoke deliberately-revoked column privileges, then
+    # restore the pre-blanket column grants that were not revoked.
+    col_revokes = {}
+    for kind, obj, grantee, priv in _sim_excluded:
+        if kind == "column" and grantee in _SIM_GRANTEES:
+            col_revokes.setdefault(obj, {}).setdefault(grantee, set()).add(priv)
+    for obj, by_grantee in col_revokes.items():
+        tbl, col = obj.split(".", 1)
+        for grantee, privs in sorted(by_grantee.items()):
+            g = "public" if grantee == "PUBLIC" else grantee
+            cur.execute(f'revoke {", ".join(sorted(privs))} ({col}) on table public."{tbl}" from {g}')
+    for (tbl, col, grantee), privs in sorted(col_before.items()):
+        if grantee not in _SIM_GRANTEES:
+            continue
+        keep = privs - col_revokes.get(f"{tbl}.{col}", {}).get(grantee, set())
+        if keep:
+            g = "public" if grantee == "PUBLIC" else grantee
+            cur.execute(f'grant {", ".join(sorted(keep))} ({col}) on table public."{tbl}" to {g}')
     cur.execute("grant all on all tables in schema public to service_role")
 
 
@@ -167,8 +231,8 @@ def apply_migrations(cur, simulate_supabase_defaults=False):
         apply_sql_file(cur, m)
         if simulate_supabase_defaults:
             after = _priv_snapshot(cur)
-            for kind, obj, grantee, _p in before - after:
-                _sim_excluded.add((kind, obj, grantee))
+            for kind, obj, grantee, priv in before - after:
+                _sim_excluded.add((kind, obj, grantee, priv))
     return [m.name for m in migs]
 
 

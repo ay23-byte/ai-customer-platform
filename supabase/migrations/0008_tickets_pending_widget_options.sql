@@ -23,3 +23,10 @@ alter table public.widget_configurations
     check (launcher_position in ('bottom-right','bottom-left'));
 alter table public.widget_configurations
   add column if not exists enabled boolean not null default true;
+
+-- Restate (idempotent) the messages grants 0006 already made: staff clients
+-- INSERT agent replies and SELECT history (UPDATE/DELETE stay revoked per
+-- 0005/0007 — messages are immutable). On a real project this grant already
+-- exists and is a no-op; it is restated because later migrations in the
+-- chain must not silently depend on grant state from files they supersede.
+grant select, insert on public.messages to authenticated;
