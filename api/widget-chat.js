@@ -4,6 +4,8 @@ import { serviceDb } from './_lib/db.js';
 import { reqString, optString, optUuid } from './_lib/validate.js';
 import { runChatTurn } from './_lib/ai/chat-service.js';
 import { loadWidgetByKey, originAllowedByWidget } from './widget.js';
+import { safeProviderMessage } from './_lib/ai/providers.js';
+import { logAiEvent } from './_lib/ai/observability.js';
 
 /**
  * PUBLIC chat endpoint for the embeddable widget.
@@ -53,10 +55,11 @@ export default async function handler(req, res) {
       history = [...(msgs || [])].reverse(); // chronological; runChatTurn summarizes older turns
     }
 
+    const correlationId = String(req.headers['x-correlation-id'] || '').slice(0, 64) || undefined;
     const question = body.human_requested ? 'I would like to talk to a human support agent' : reqString(body, 'question', { max: 4000 });
     const wantsStream = body.stream === true || req.query?.stream === '1' || String(req.headers.accept || '').includes('text/event-stream');
     const common = {
-      db, workspace, agent, settings, question, history, conversation,
+      db, workspace, agent, settings, question, history, conversation, correlationId,
       channel: 'Chat widget', visitorId,
       customerName: optString(body, 'customer_name', { max: 200, fallback: 'Website Visitor' }),
       customerEmail: optString(body, 'customer_email', { max: 254, fallback: null }),
@@ -64,12 +67,13 @@ export default async function handler(req, res) {
     if (wantsStream) {
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.flushHeaders?.();
-      const send = (o) => res.write(`data: ${JSON.stringify(o)}\n\n`);
+      const send = (o) => { if (res.writableEnded) return; try { res.write(`data: ${JSON.stringify(o)}\n\n`); } catch { /* client gone */ } };
       try {
         const result = await runChatTurn({ ...common, stream: true, onDelta: (d) => send({ type: 'delta', text: d }) });
         send({ type: 'done', ...result });
       } catch (e) {
-        send({ type: 'error', error: { code: e.code || 'chat_error', message: e.message || 'Chat failed' } });
+        logAiEvent('widget_stream_error', { correlation_id: correlationId || null, workspace_id: widget.workspace_id, category: e?.category || null, detail: e?.detail || e?.message || 'chat failed' });
+        send({ type: 'error', correlation_id: correlationId || null, error: { code: e.code || 'chat_error', category: e?.category || null, message: e?.category ? safeProviderMessage(e) : (e?.message || 'Chat failed') } });
       }
       return res.end();
     }

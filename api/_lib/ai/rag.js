@@ -253,9 +253,20 @@ const STOP = new Set([
   // Devanagari stopwords
   'और', 'हैं', 'क्या', 'कैसे', 'आपका', 'आपके', 'उनके', 'उनका', 'इसका', 'होगा', 'होगी', 'लिए', 'भी', 'था', 'थी',
 ]);
+/** Conservative light stemmer for Latin tokens only (plurals): refunds->refund,
+ * policies->policy, days->day._words ending -ss/-us are kept (business,
+ * status). Non-Latin scripts (e.g. Devanagari) pass through untouched.
+ * Applied symmetrically inside tokenSet so question/answer/chunk tokens
+ * compare in the same space. */
+export function stemToken(w) {
+  if (!/^[a-z0-9'-]+$/.test(w)) return w;
+  if (w.length > 4 && w.endsWith('ies')) return `${w.slice(0, -3)}y`;
+  if (w.length > 3 && w.endsWith('s') && !w.endsWith('ss') && !w.endsWith('us')) return w.slice(0, -1);
+  return w;
+}
 export function tokenSet(s) {
   const matches = String(s || '').normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu) || [];
-  return new Set(matches.filter((w) => [...w].length > 2 && !STOP.has(w)));
+  return new Set(matches.filter((w) => [...w].length > 2 && !STOP.has(w)).map(stemToken));
 }
 
 const NUMBER_WORDS = new Map(Object.entries({

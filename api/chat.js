@@ -4,6 +4,8 @@ import { requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { reqString, optUuid } from './_lib/validate.js';
 import { runChatTurn } from './_lib/ai/chat-service.js';
+import { safeProviderMessage } from './_lib/ai/providers.js';
+import { logAiEvent } from './_lib/ai/observability.js';
 
 /**
  * Authenticated chat endpoint (dashboard playground / API clients).
@@ -49,29 +51,31 @@ export default async function handler(req, res) {
       history = [...(msgs || [])].reverse(); // chronological; runChatTurn summarizes older turns
     }
 
+    const correlationId = String(req.headers['x-correlation-id'] || '').slice(0, 64) || undefined;
     const accept = String(req.headers.accept || '');
     const wantsStream = body.stream === true || req.query?.stream === '1' || accept.includes('text/event-stream');
     if (wantsStream) {
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
       res.setHeader('Cache-Control', 'no-store');
       res.flushHeaders?.();
-      const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+      const send = (obj) => { if (res.writableEnded) return; try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { /* client gone */ } };
       try {
         const result = await runChatTurn({
           db, workspace, agent: agentRow, settings, question, history, conversation,
-          channel: 'Playground', customerName: 'Playground tester', stream: true,
+          channel: 'Playground', customerName: 'Playground tester', stream: true, correlationId,
           onDelta: (d) => send({ type: 'delta', text: d }),
         });
         send({ type: 'done', ...result });
       } catch (e) {
-        send({ type: 'error', error: { code: e.code || 'chat_error', message: e instanceof Error ? e.message : 'Chat failed' } });
+        logAiEvent('chat_stream_error', { correlation_id: correlationId || null, workspace_id: ctx.workspaceId, category: e?.category || null, detail: e?.detail || e?.message || 'chat failed' });
+        send({ type: 'error', correlation_id: correlationId || null, error: { code: e.code || 'chat_error', category: e?.category || null, message: e?.category ? safeProviderMessage(e) : (e instanceof Error ? e.message : 'Chat failed') } });
       }
       return res.end();
     }
 
     const result = await runChatTurn({
       db, workspace, agent: agentRow, settings, question, history, conversation, channel: 'Playground',
-      customerName: 'Playground tester',
+      customerName: 'Playground tester', correlationId,
     });
     return sendJson(res, 200, {
       ...result,

@@ -103,9 +103,10 @@ export default function Playground({ go }: { go: Go }) {
           }
         }
       }
-      // Stream ended without done/error — treat accumulated text as answer if any.
-      if (streamed) patchStreaming(streamed);
-      else patchStreaming('', { isError: true, content: 'The response stream ended unexpectedly. Please retry.', retryQuestion: question });
+      // Stream ended without done/error (ST-02): the server only streams
+      // VERIFIED, persisted answers, so anything accumulated here was never
+      // confirmed — never present it as a final answer.
+      patchStreaming('', { isError: true, content: 'The response stream ended unexpectedly, so this answer was not confirmed. Please retry.', retryQuestion: question });
     } catch (e: any) {
       if (e?.name === 'AbortError') {
         patchStreaming(streamed || '', { isError: true, content: 'Request cancelled. Your question was not completed — retry to resend.', retryQuestion: question });
