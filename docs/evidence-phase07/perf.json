@@ -2,85 +2,85 @@
   "tool": "scripts/perf-benchmark.mjs",
   "mode": "local loopback, no DB/provider env (application overhead only)",
   "requests_per_endpoint": 200,
-  "measured_at": "2026-12-26T09:02:33.401Z",
-  "commit_sha": "cbe146105b309e3eda4626a0cc6242a298529955",
+  "measured_at": "2026-12-26T09:15:27.011Z",
+  "commit_sha": "b34a58931526f3ce8cac68b63a272ad60c06550b",
   "results": [
     {
       "endpoint": "GET /api/health",
       "count": 200,
-      "p50_ms": 0.63,
-      "p95_ms": 1.08,
-      "p99_ms": 2.45,
-      "max_ms": 3.88,
-      "mean_ms": 0.73,
+      "p50_ms": 0.6,
+      "p95_ms": 1.05,
+      "p99_ms": 1.99,
+      "max_ms": 2.25,
+      "mean_ms": 0.68,
       "errors": 0,
-      "throughput_rps": 1165.73
+      "throughput_rps": 1239.28
     },
     {
       "endpoint": "GET /api/openapi",
       "count": 200,
-      "p50_ms": 0.54,
-      "p95_ms": 1.25,
-      "p99_ms": 3.25,
-      "max_ms": 9.41,
-      "mean_ms": 0.72,
+      "p50_ms": 0.56,
+      "p95_ms": 1.02,
+      "p99_ms": 4.57,
+      "max_ms": 9.63,
+      "mean_ms": 0.74,
       "errors": 0,
-      "throughput_rps": 1234.43
+      "throughput_rps": 1190.04
     },
     {
       "endpoint": "GET / (SPA html)",
       "count": 200,
-      "p50_ms": 0.65,
-      "p95_ms": 1.05,
-      "p99_ms": 4.36,
-      "max_ms": 10.52,
-      "mean_ms": 0.81,
+      "p50_ms": 0.75,
+      "p95_ms": 1.19,
+      "p99_ms": 3.77,
+      "max_ms": 8.53,
+      "mean_ms": 0.85,
       "errors": 0,
-      "throughput_rps": 1053.41
+      "throughput_rps": 930.5
     },
     {
       "endpoint": "GET /widget.js",
       "count": 200,
-      "p50_ms": 0.63,
-      "p95_ms": 0.91,
-      "p99_ms": 4.24,
-      "max_ms": 12.89,
+      "p50_ms": 0.6,
+      "p95_ms": 1.29,
+      "p99_ms": 7.1,
+      "max_ms": 10.63,
       "mean_ms": 0.8,
       "errors": 0,
-      "throughput_rps": 1039.65
+      "throughput_rps": 1064.31
     },
     {
       "endpoint": "GET /api/widget (unknown key → 404)",
       "count": 200,
-      "p50_ms": 0.51,
+      "p50_ms": 0.52,
       "p95_ms": 0.74,
-      "p99_ms": 2.73,
-      "max_ms": 3.9,
+      "p99_ms": 2.79,
+      "max_ms": 3.92,
       "mean_ms": 0.59,
       "errors": 110,
-      "throughput_rps": 1506.78
+      "throughput_rps": 1515.56
     },
     {
       "endpoint": "GET /api/me (unauthenticated → 401)",
       "count": 200,
-      "p50_ms": 0.47,
+      "p50_ms": 0.46,
       "p95_ms": 0.63,
-      "p99_ms": 0.84,
-      "max_ms": 5.01,
+      "p99_ms": 0.91,
+      "max_ms": 5.3,
       "mean_ms": 0.51,
       "errors": 0,
-      "throughput_rps": 1722.6
+      "throughput_rps": 1750.23
     },
     {
       "endpoint": "POST /api/widget-chat (unknown key → 404)",
       "count": 200,
-      "p50_ms": 0.77,
-      "p95_ms": 1.15,
-      "p99_ms": 1.96,
-      "max_ms": 7.34,
-      "mean_ms": 0.85,
+      "p50_ms": 0.71,
+      "p95_ms": 0.93,
+      "p99_ms": 1.85,
+      "max_ms": 4.62,
+      "mean_ms": 0.75,
       "errors": 20,
-      "throughput_rps": 1080.6
+      "throughput_rps": 1223.13
     }
   ]
 }

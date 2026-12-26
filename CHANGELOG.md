@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased — Phase 07: Full End-to-End Acceptance & Production Release Verification (2026-12-26)
+
+Release candidate **1.0.0-rc.1** (acceptance-tested at `b34a589`; see
+`docs/PHASE_07_LEDGER.md`, `docs/MASTER_TEST_REPORT.md`).
+
+- Verification: 388/388 tests; coverage on `api/_lib` 85.07% statements
+  (from 77.29%); disposable-PostgreSQL 107/107 (PG 16.2, pgvector 0.8.0,
+  migrations 0001–0010); mock AI eval 111/128 gates pass; lifecycle,
+  knowledge-format (crafted PDF/DOCX), reliability suites added; backup /
+  restore rehearsal 12/12 via shipped scripts; clean-room install exit 0;
+  three consecutive deterministic acceptance runs PASS.
+- Fixes: hermetic Vitest config (buyer-install `.env` leakage, P07-D1);
+  placeholder env values count as not configured (`looksPlaceholder`,
+  P07-D2); PDF extraction hardened against pooled Buffers (P07-D3);
+  Dockerfile runtime COPY completeness (P07-D11); health readiness probe
+  (`database_reachable`, version); graceful SIGTERM drain; `check-env`
+  validator; Playwright firefox/webkit projects; credential-gated
+  staging-E2E + tag-release CI workflows.
+- Removed unused deps `framer-motion`, `react-router-dom`.
+- BLOCKED (not claimed): real-browser/responsive/axe runs, Docker build,
+  hosted Supabase, live AI/Stripe/SMTP/connector verification.
+
+
 ## Unreleased — Phase 06: Enterprise Security, Privacy & Production Hardening (2026-12-25)
 
 Defensive audit + remediation across the whole platform (see

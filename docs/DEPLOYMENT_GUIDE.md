@@ -73,3 +73,28 @@ there is intentionally no auto-deploy-to-production job in this repo yet.
 The `api/*.js` handlers are plain Node request/response functions (no Vercel
 APIs), so they can be mounted in any Node server (the Vite dev adapter shows
 the pattern). HTTPS is mandatory in production (provider keys, cookies/tokens).
+
+---
+
+## Phase 07 addendum (2026-12-26, RC 1.0.0-rc.1)
+
+Two supported production architectures; database/Auth layer is Supabase in
+both (no raw-Postgres app backend):
+
+- **Architecture A — Serverless (Vercel):** `vercel.json` (Vite SPA +
+  `api/*.js` functions). Set env per environment in Vercel; run
+  `npm run check:env` locally (with `--strict` in CI) before deploying —
+  placeholder values now count as *not configured* everywhere
+  (health, DB factories, billing), so a mis-seeded env fails honestly
+  with `*_not_configured` 503s instead of phantom network calls.
+- **Architecture B — Container standalone:** `docs/DOCKER_DEPLOYMENT.md`
+  (multi-stage, non-root, healthcheck, graceful SIGTERM drain in
+  `scripts/server.mjs`). Docker verification is operator-blocked in the
+  authoring sandbox; follow the documented procedure and record evidence.
+
+Migrations now run `0001..0010` (Phase 04 AI/RAG `0009`, Phase 05
+integrations `0010` added since the steps above were written).
+`GET /api/health` also reports `version` and `database_reachable`
+(2s-bounded probe) — use `database_reachable` for readiness, process
+liveness for liveness. Release/rollback: `docs/RELEASE_RUNBOOK.md`;
+backup rehearsal evidence: `docs/BACKUP_AND_RECOVERY.md`.

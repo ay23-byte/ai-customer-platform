@@ -1,6 +1,6 @@
 {
   "label": "run-1",
-  "commit_sha": "8bffafcd83c1094e27fac96b72885c1ed4fd6273",
+  "commit_sha": "b34a58931526f3ce8cac68b63a272ad60c06550b",
   "overall_pass": true,
   "steps": [
     {
@@ -36,17 +36,17 @@
     {
       "step": "verify-postgres",
       "exit_code": 0,
-      "seconds": 3,
+      "seconds": 2,
       "pass": true
     },
     {
       "step": "eval-mock",
       "exit_code": 0,
-      "seconds": 0,
+      "seconds": 1,
       "pass": true
     }
   ],
-  "tests_passed": null,
+  "tests_passed": 388,
   "eval_mock": {
     "total": 128,
     "pass": 111,

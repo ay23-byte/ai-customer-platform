@@ -4,8 +4,8 @@
   "max_vu_cap": 50,
   "per_vu_requests": 20,
   "abort_error_rate_threshold": 0.2,
-  "measured_at": "2026-12-26T09:02:38.025Z",
-  "commit_sha": "cbe146105b309e3eda4626a0cc6242a298529955",
+  "measured_at": "2026-12-26T09:15:28.190Z",
+  "commit_sha": "b34a58931526f3ce8cac68b63a272ad60c06550b",
   "levels": [
     {
       "concurrency": 1,
@@ -14,11 +14,11 @@
       "aborted": false,
       "errors": 0,
       "error_rate": 0,
-      "throughput_rps": 575.19,
-      "p50_ms": 1.14,
-      "p95_ms": 2.84,
-      "p99_ms": 3.25,
-      "max_ms": 3.25
+      "throughput_rps": 607.79,
+      "p50_ms": 1.01,
+      "p95_ms": 2.49,
+      "p99_ms": 2.81,
+      "max_ms": 2.81
     },
     {
       "concurrency": 10,
@@ -27,11 +27,11 @@
       "aborted": false,
       "errors": 0,
       "error_rate": 0,
-      "throughput_rps": 1552.32,
-      "p50_ms": 5.56,
-      "p95_ms": 11.28,
-      "p99_ms": 13.29,
-      "max_ms": 13.41
+      "throughput_rps": 1605.24,
+      "p50_ms": 5.17,
+      "p95_ms": 11.97,
+      "p99_ms": 13.59,
+      "max_ms": 13.84
     },
     {
       "concurrency": 25,
@@ -40,11 +40,11 @@
       "aborted": false,
       "errors": 0,
       "error_rate": 0,
-      "throughput_rps": 1897.76,
-      "p50_ms": 9.63,
-      "p95_ms": 33.31,
-      "p99_ms": 40.63,
-      "max_ms": 44.23
+      "throughput_rps": 1785.9,
+      "p50_ms": 9.59,
+      "p95_ms": 32.76,
+      "p99_ms": 54.49,
+      "max_ms": 58.48
     },
     {
       "concurrency": 50,
@@ -53,11 +53,11 @@
       "aborted": false,
       "errors": 0,
       "error_rate": 0,
-      "throughput_rps": 2368.52,
-      "p50_ms": 18.86,
-      "p95_ms": 37.54,
-      "p99_ms": 47.18,
-      "max_ms": 53.06
+      "throughput_rps": 2374.69,
+      "p50_ms": 17.75,
+      "p95_ms": 39.12,
+      "p99_ms": 45.06,
+      "max_ms": 48.09
     }
   ]
 }

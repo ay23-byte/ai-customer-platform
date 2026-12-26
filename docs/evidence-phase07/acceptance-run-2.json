@@ -1,30 +1,30 @@
 {
   "label": "run-2",
-  "commit_sha": "8bffafcd83c1094e27fac96b72885c1ed4fd6273",
+  "commit_sha": "b34a58931526f3ce8cac68b63a272ad60c06550b",
   "overall_pass": true,
   "steps": [
     {
       "step": "typecheck",
       "exit_code": 0,
-      "seconds": 7,
+      "seconds": 6,
       "pass": true
     },
     {
       "step": "lint-0-errors",
       "exit_code": 0,
-      "seconds": 12,
+      "seconds": 11,
       "pass": true
     },
     {
       "step": "tests",
       "exit_code": 0,
-      "seconds": 13,
+      "seconds": 14,
       "pass": true
     },
     {
       "step": "check-sql",
       "exit_code": 0,
-      "seconds": 1,
+      "seconds": 0,
       "pass": true
     },
     {
@@ -46,7 +46,7 @@
       "pass": true
     }
   ],
-  "tests_passed": null,
+  "tests_passed": 388,
   "eval_mock": {
     "total": 128,
     "pass": 111,
