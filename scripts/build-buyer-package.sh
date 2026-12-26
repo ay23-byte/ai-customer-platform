@@ -21,7 +21,7 @@ tar --exclude='./.git' --exclude='./node_modules' --exclude='./dist' \
     --exclude='./test-results' --exclude='./playwright-report' --exclude='./blob-report' \
     --exclude='./.env' --exclude='./.env.[!e]*' --exclude='./.cache' --exclude='./.arena' \
     --exclude='__pycache__' --exclude='*.tar.gz' --exclude='*.tgz' --exclude='*.zip' \
-    --exclude='./.DS_Store' \
+    --exclude='./.DS_Store' --exclude='./docs/marketplace/PACKAGE_MANIFEST.md' \
     -cf - . | tar -xf - -C "$OUT/01-Source-Code"
 
 echo "==> Secret assertion on staged source"
@@ -104,6 +104,6 @@ cat > docs/marketplace/PACKAGE_MANIFEST.md <<EOF
 - **Exclusions verified:** no .env (except .env.example), no node_modules,
   no caches/logs/customer data; secret assertion passed at build time.
 - **Per-file checksums:** \`CHECKSUMS.sha256\` inside the package root.
-- Rebuild: \`bash scripts/build-buyer-package.sh\` (regenerates dist-buyer/ + dist-release/ResolveAI-v${VERSION}.zip).
+- Rebuild: \`bash scripts/build-buyer-package.sh\` (regenerates dist-buyer/ + dist-release/ResolveAI-v${VERSION}.zip). This manifest is the in-repo record and is excluded from the source archive it describes.
 EOF
 echo "==> Done: v${VERSION} buyer package sha256=${ZIP_SHA} source sha256=${SRC_SHA} files=${FILE_COUNT}"
