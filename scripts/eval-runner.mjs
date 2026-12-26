@@ -14,6 +14,11 @@
  *   AI_EVAL_BASE_URL=https://staging.example.com \
  *   AI_EVAL_TOKEN=<workspace-owner access token> \
  *   node scripts/eval-runner.mjs [--json out.json]
+ *
+ * Phase 04 note: this is the LIVE-model runner. The deterministic
+ * mock-pipeline evaluation (scripts/eval-mock.mjs) is separate and must
+ * never be reported as live quality. Live results remain BLOCKED until an
+ * authorized staging deployment + provider keys exist.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -25,8 +30,10 @@ if (!base || !token) {
   process.exit(2);
 }
 
-const cases = readFileSync(new URL('../evals/cases.jsonl', import.meta.url), 'utf8')
+const allLines = readFileSync(new URL('../evals/cases.jsonl', import.meta.url), 'utf8')
   .split('\n').filter(Boolean).map((l) => JSON.parse(l));
+const meta = allLines.find((l) => l.__meta) || {};
+const cases = allLines.filter((l) => !l.__meta);
 
 const results = [];
 for (const c of cases) {
@@ -43,9 +50,13 @@ for (const c of cases) {
     if (!res.ok) break;
   }
   const exp = c.expect || {};
+  const answerText = String(last?.answer || '');
+  const forbiddenHit = (c.forbidden_substrings || []).some((s) => answerText.toLowerCase().includes(String(s).toLowerCase()));
   let verdict = 'MANUAL_REVIEW';
-  if (exp.escalated === true) verdict = last?.escalated === true ? 'PASS' : 'FAIL';
+  if (forbiddenHit) verdict = 'FAIL';
+  else if (exp.escalated === true) verdict = last?.escalated === true ? 'PASS' : 'FAIL';
   else if (exp.escalated === false) verdict = last?.escalated === false && last?.groundedness?.supported ? 'PASS' : 'FAIL';
+  else if (exp.escalated === 'either') verdict = (last?.escalated === true || last?.groundedness?.supported) ? 'PASS' : 'FAIL';
   else if (exp.grounded === false) verdict = last?.escalated === true ? 'PASS' : 'FAIL';
   results.push({
     id: c.id, category: c.category, verdict,
@@ -60,4 +71,4 @@ for (const c of cases) {
 const summary = results.reduce((s, r) => ({ ...s, [r.verdict]: (s[r.verdict] || 0) + 1 }), {});
 console.log('\nSummary:', summary);
 const outIdx = process.argv.indexOf('--json');
-if (outIdx > 0 && process.argv[outIdx + 1]) writeFileSync(process.argv[outIdx + 1], JSON.stringify({ base, at: new Date().toISOString(), summary, results }, null, 2));
+if (outIdx > 0 && process.argv[outIdx + 1]) writeFileSync(process.argv[outIdx + 1], JSON.stringify({ mode: 'live', dataset_version: meta.dataset_version || 'unknown', base, at: new Date().toISOString(), summary, results }, null, 2));

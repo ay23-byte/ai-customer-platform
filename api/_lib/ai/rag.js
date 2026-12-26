@@ -250,8 +250,11 @@ const STOP = new Set([
   'what', 'how', 'can', 'the', 'and', 'for', 'your', 'you', 'does', 'with', 'this', 'that', 'when', 'where', 'will', 'our', 'are', 'have', 'has', 'from', 'into', 'been', 'their', 'them', 'then', 'than', 'also', 'just', 'like', 'about', 'there', 'these', 'those', 'were', 'was', 'not', 'but', 'all', 'any',
   // Hinglish stopwords (length>2 filter handles the shortest ones anyway)
   'hain', 'kaise', 'kabhi', 'aapke', 'aapka', 'unke', 'unka', 'iske', 'iska', 'hota', 'hoti', 'hoga', 'hogi', 'karke', 'wala', 'wali', 'hua', 'hue', 'yeh', 'woh',
-  // Devanagari stopwords
-  'और', 'हैं', 'क्या', 'कैसे', 'आपका', 'आपके', 'उनके', 'उनका', 'इसका', 'होगा', 'होगी', 'लिए', 'भी', 'था', 'थी',
+  // Devanagari stopwords (postpositions/pronouns/function words; several
+  // pass the >2 codepoint filter only because vowel signs/anusvara count —
+  // e.g. 'में' — so they must be listed explicitly)
+  'और', 'हैं', 'क्या', 'कैसे', 'आपका', 'आपके', 'आप', 'उनके', 'उनका', 'इसका', 'होगा', 'होगी', 'लिए', 'भी', 'था', 'थी',
+  'में', 'पर', 'को', 'से', 'के', 'का', 'की', 'अपना', 'अपनी', 'अपने', 'यह', 'वह', 'इसे', 'उसे', 'इसके', 'उसके', 'इसी', 'उसी', 'बिना', 'साथ', 'बाद', 'पहले',
 ]);
 /** Conservative light stemmer for Latin tokens only (plurals): refunds->refund,
  * policies->policy, days->day._words ending -ss/-us are kept (business,
@@ -266,7 +269,20 @@ export function stemToken(w) {
 }
 export function tokenSet(s) {
   const matches = String(s || '').normalize('NFC').toLowerCase().match(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu) || [];
-  return new Set(matches.filter((w) => [...w].length > 2 && !STOP.has(w)).map(stemToken));
+  const out = new Set();
+  for (const raw of matches) {
+    const w = stemToken(raw);
+    if ([...raw].length <= 2 || STOP.has(raw)) continue;
+    out.add(w);
+    // Hyphenated compounds also contribute their parts ("free-shipping" ->
+    // free, shipping) so a question phrasing matches documents that use the
+    // words separately — found by the mock eval (multiple-questions-05).
+    if (w.includes('-')) for (const part of w.split('-')) {
+      const p = stemToken(part);
+      if ([...part].length > 2 && !STOP.has(p)) out.add(p);
+    }
+  }
+  return out;
 }
 
 const NUMBER_WORDS = new Map(Object.entries({
@@ -410,12 +426,24 @@ export function buildRetrievalQuery(question, { history = [], summary = null } =
   if (summary) for (const w of tokenSet(String(summary).slice(0, 240))) { if (terms.length >= 12) break; terms.push(w); }
   return terms.length ? `${terms.join(' ')} ${corrected}` : corrected;
 }
-/** Split a multi-question message into bounded sub-questions for retrieval. */
+/** Split a multi-question message into bounded sub-questions for retrieval.
+ * Splits on sentence boundaries, then on " and " when every piece still
+ * carries at least two content tokens (clause-level questions joined by
+ * "and", e.g. "How much are Pods Pro, and what warranty do they carry?" —
+ * found by the mock eval, multiple-questions-*). Noun-phrase "and" uses
+ * ("refunds and receipts") do not split. Bounded to 3 sub-queries. */
 export function splitSubQuestions(question) {
   const q = String(question || '').trim();
   if (!q) return [];
   const parts = q.split(/(?<=[?।])\s+|;/).map((s) => s.trim()).filter(Boolean);
-  const unique = [...new Set(parts.length > 1 ? parts : [q])];
+  const base = parts.length > 1 ? parts : [q];
+  const expanded = [];
+  for (const part of base) {
+    const andParts = part.split(/\s+and\s+/i).map((s) => s.trim().replace(/,$/, '')).filter(Boolean);
+    if (andParts.length > 1 && andParts.every((p) => tokenSet(p).size >= 2)) expanded.push(...andParts);
+    else expanded.push(part);
+  }
+  const unique = [...new Set(expanded)];
   return unique.slice(0, 3);
 }
 

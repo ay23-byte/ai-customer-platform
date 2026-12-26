@@ -10,7 +10,14 @@ import { notConfigured } from '../http.js';
 import { configuredProviders } from '../env.js';
 import { newCorrelationId, logAiEvent } from './observability.js';
 
-const ESCALATION_WORDS = /\b(human|real person|Let me talk|talk to (a|someone|an agent)|agent please|speak to someone|speak with (a )?(supervisor|manager)|connect me (to|with)|transfer me|escalate)\b|insaan se baat|human se baat|agent se baat|manager se baat|kisi insaan|asli insaan|मानव से बात|इंसान से बात/i;
+// Human-request intent (TASK 04.13): an explicit REQUEST to reach a person,
+// not the mere mention of humans. The previous regex matched the bare word
+// "human", so informational questions like "When is human support
+// available?" escalated instead of being answered (found by the Phase 04
+// mock eval, business-hours-01). Intent patterns: a request verb followed
+// (within a short window) by a person noun, "let me talk", "real person",
+// "<person> please", or "escalate/transfer me".
+const ESCALATION_WORDS = /\b(talk|speak|chat|connect|transfer|escalate|switch|reach|call|need|want|get|bring)\b[^?.!]{0,30}\b(human|person|agent|supervisor|manager|someone|specialist|real person)\b|\blet me talk\b|\breal person\b|\b(human|agent|supervisor|manager|person)\s+(please|now|rather than|instead)\b|\bagent please\b|\btransfer me\b|\bescalate\b|insaan se baat|human se baat|agent se baat|manager se baat|kisi insaan|asli insaan|मानव से बात|इंसान से बात/i;
 export const wantsHuman = (q) => ESCALATION_WORDS.test(String(q || ''));
 
 export function firstAnswerSentence(text) { return String(text || '').split(/(?<=[.!?])\s+/)[0] || ''; }
@@ -316,8 +323,27 @@ export async function runChatTurn(opts) {
   }
   // Pre-generation relevance gate: chunks exist but share NO content token
   // with the question — an LLM call would be invention fuel (saves cost).
-  const qTokens = tokenSet(question);
-  const anyOverlap = safeChunks.some((c) => [...qTokens].some((w) => tokenSet(c.content).has(w)));
+  // Tokens come from the question PLUS the expanded/contextual retrieval
+  // query, so Hinglish/Hindi phrasings that retrieval understood
+  // ("paisa wapas" -> "refund") and follow-ups inheriting history terms are
+  // not falsely gated out (found by the Phase 04 mock eval dataset).
+  const qTokens = new Set([...tokenSet(question), ...tokenSet(retrievalQuery)]);
+  // Relevance needs substance: at least two shared content tokens with one
+  // chunk, or one shared token that is that chunk's own title/heading term
+  // (e.g. "धनवापसी", "warranty"). A single generic shared word ("offer",
+  // "number", "one") does not establish relevance — the mock-pipeline eval
+  // showed such chunks letting out-of-scope questions through to generation
+  // (unsupported-* / ambiguous-* cases).
+  const anyOverlap = safeChunks.some((c) => {
+    const chunkTokens = tokenSet(c.content);
+    const shared = [...qTokens].filter((w) => chunkTokens.has(w));
+    if (shared.length >= 2) return true;
+    if (shared.length === 1) {
+      const titleTokens = tokenSet(`${c.source_title || ''} ${c.heading || c.metadata?.heading || ''}`);
+      return titleTokens.has(shared[0]);
+    }
+    return false;
+  });
   if (!anyOverlap) {
     await release('no_relevant_knowledge');
     log('retrieval_irrelevant', { conversation_id: conv.id, chunks_count: safeChunks.length });

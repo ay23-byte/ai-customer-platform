@@ -245,6 +245,26 @@ describe('runChatTurn lifecycle (04.12–04.17)', () => {
     expect(fetchImpl.calls.filter((c) => c.url.includes('/chat/completions'))).toHaveLength(0);
   });
 
+  it('Hinglish paisa-wapas question passes the relevance gate via expanded retrieval tokens', async () => {
+    const db = makeFakeDb({ rpcChunks: CHUNKS });
+    const fetchImpl = mockFetch();
+    const r = await runChatTurn(baseOpts({ db, fetchImpl, conversation: existingConv(), question: 'Paisa wapas kab tak aayega?' }));
+    expect(r.escalated).toBe(false);
+    expect(r.answer).toBe(GROUNDED_ANSWER);
+  });
+
+  it('single generic shared token (number) does not pass the relevance gate', async () => {
+    const db = makeFakeDb({
+      rpcChunks: [
+        { id: 'ch-n', knowledge_source_id: 'src-1', source_title: 'Refunds', chunk_index: 0, content: 'Share your order number or original receipt.', score: 0.5, embedding_model: 'text-embedding-3-small', doc_version: 1 },
+      ],
+    });
+    const fetchImpl = mockFetch();
+    const r = await runChatTurn(baseOpts({ db, fetchImpl, conversation: existingConv(), question: 'What is the CEO phone number?' }));
+    expect(r.escalation_reason).toBe('no_relevant_knowledge');
+    expect(fetchImpl.calls.filter((c) => c.url.includes('/chat/completions'))).toHaveLength(0);
+  });
+
   it('provider 400: reservation released to ai_error, categorized error propagates', async () => {
     const db = makeFakeDb({ rpcChunks: CHUNKS });
     const fetchImpl = mockFetch({ chatStatus: 400 });
