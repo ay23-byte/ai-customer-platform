@@ -15,7 +15,22 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 loadDotEnv(root); // standalone server: honour ./.env like `vite` does (real env wins)
 const distDir = path.join(root, 'dist');
 const apiDir = path.join(root, 'api');
-const routes = new Set(readdirSync(apiDir).filter((f) => f.endsWith('.js')).map((f) => f.replace(/\.js$/, '')));
+// Recursive discovery (Phase 05): nested handlers such as api/v1/agents.js
+// and api/webhooks/incoming.js route under /api/v1/agents etc. _lib excluded.
+function discoverRoutes(dir, prefix = '') {
+  const out = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('_')) continue;
+    if (entry.isDirectory()) out.push(...discoverRoutes(path.join(dir, entry.name), `${prefix}${entry.name}/`));
+    else if (entry.isFile() && entry.name.endsWith('.js')) out.push(`${prefix}${entry.name.replace(/\.js$/, '')}`);
+  }
+  return out;
+}
+const routes = discoverRoutes(apiDir).sort((a, b) => b.length - a.length); // longest prefix first
+function matchRoute(pathname) {
+  const rest = pathname.slice('/api/'.length);
+  return routes.find((r) => rest === r || rest.startsWith(`${r}/`)) || null;
+}
 const handlerCache = new Map();
 
 const MIME = {
@@ -73,8 +88,8 @@ const server = createServer(async (req, res) => {
   try {
     const url = new URL(req.url || '/', 'http://localhost');
     if (url.pathname.startsWith('/api/')) {
-      const name = url.pathname.slice('/api/'.length).split('/')[0];
-      if (routes.has(name)) { await handleApi(req, res, name); return; }
+      const name = matchRoute(url.pathname);
+      if (name) { await handleApi(req, res, name); return; }
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.statusCode = 405; return res.end('Method not allowed'); }
     serveStatic(req, res, decodeURIComponent(url.pathname));

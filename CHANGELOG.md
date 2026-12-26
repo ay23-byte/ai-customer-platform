@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased — Phase 05: Secure REST API, Webhooks & Omnichannel Integrations (2026-12-26)
+
+Scoped public REST API at `/api/v1` (SHA-256-hashed, revocable, expirable
+API keys with least-privilege scopes, per-key rate limits, pagination
+envelopes, `Idempotency-Key` creates backed by the event outbox, OpenAPI
+3.1 at `GET /api/openapi` guarded against route drift). Reliable internal
+event system: every business mutation appends a redacted snapshot to the
+new `event_outbox` (migration `0010_phase05_integrations.sql`) and fans
+out automatically to signed outbound webhooks — HMAC-SHA256 `t=/v1=`
+scheme, SSRF guards, delivery ledger, bounded exponential retries with
+`Retry-After`, manual retry, secret rotation; secrets AES-256-GCM
+encrypted at rest (fail-closed without `INTEGRATION_ENCRYPTION_KEY`,
+legacy plaintext migrates on rotate). Secure incoming receiver
+(`POST /api/webhooks/incoming`): signature-first verification,
+insert-first dedupe ledger, per-event outcomes, WhatsApp hub handshake.
+Unified omnichannel ingestion (normalized messages, find-or-create
+conversations, external-id uniqueness) behind Slack and WhatsApp
+connectors plus a generic signed connector. Provider connectors with
+fixture-tested contracts — Shopify/WooCommerce/WordPress-posts catalog
+sync into versioned knowledge via the reusable sync engine (run ledger,
+resume cursor advances only on completed runs, partial failures never
+roll back valid records), Slack notifications, opt-in-gated WhatsApp
+messaging (no broadcast path), WordPress widget plugin package, and a
+provider-independent email queue on the mock transport. Widget
+completed: dashboard kill-switch/launcher position now reach the embed,
+optional lead name/email persisted and sent, drafts survive failed
+sends, Escape/aria hardening. Background recovery via
+`scripts/integrations-worker.mjs`; network-free contract smoke via
+`scripts/verify-integrations.mjs`. Dashboard rewritten around computed
+per-workspace statuses — stored credentials never count as connected,
+and every live provider verification remains operator-BLOCKED and
+labelled as such. Evidence: 313/313 tests, 107/107 PostgreSQL harness
+checks, typecheck clean, lint 0 errors, audit 0, local verification 20/20.
+
 ## Unreleased — Phase 04: Production-Grade AI Engine & RAG Architecture (2026-12-26)
 
 Providers normalized (categorized `ProviderError`s, capped `Retry-After`

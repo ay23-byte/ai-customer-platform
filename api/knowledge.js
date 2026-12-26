@@ -9,6 +9,8 @@ import {
 } from './_lib/ai/indexing.js';
 import { extractFileText, fetchUrlText, MAX_FILE_BYTES } from './_lib/ingest.js';
 import { logAudit } from './_lib/audit.js';
+import { publishEvent } from './_lib/integrations/rest.js';
+import { knowledgeSnapshot } from './_lib/integrations/events.js';
 
 const TYPES = ['document', 'website', 'faq', 'text', 'file'];
 
@@ -74,9 +76,11 @@ export default async function handler(req, res) {
         // on success, so a failed reindex preserves valid knowledge (IN-01).
         const result = await indexSourceVersioned(db, src, src.content, { docVersion: targetVersion });
         await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'knowledge.reindexed', targetType: 'knowledge_source', targetId: id, metadata: { chunks: result.chunkCount, embedding: result.embedding, doc_version: targetVersion } });
+        await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.indexed', resourceType: 'knowledge_source', resourceId: id, payload: { ...knowledgeSnapshot(result.source || src), chunk_count: result.chunkCount }, idempotencyKey: `knowledge.indexed:${id}:v${targetVersion}` });
         return sendJson(res, 200, { id, chunk_count: result.chunkCount, chunkCount: result.chunkCount, embedding_status: result.embedding, embedding: result.embedding, doc_version: targetVersion, ...(result.embeddingError ? { embedding_note: result.embeddingError } : {}) });
       } catch (e) {
         await markSourceIndexFailed(db, src, e?.message || String(e));
+        await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.failed', resourceType: 'knowledge_source', resourceId: id, payload: knowledgeSnapshot(src), idempotencyKey: `knowledge.failed:${id}:v${targetVersion}` });
         throw e;
       }
     }
@@ -108,6 +112,7 @@ export default async function handler(req, res) {
         }
         throw error;
       }
+      await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.created', resourceType: 'knowledge_source', resourceId: source.id, payload: knowledgeSnapshot(source), idempotencyKey: `knowledge.created:${source.id}` });
       try {
         if (wantsAsync(body, text)) {
           const { job, deduped } = await enqueueIndexJob(db, { workspaceId: ctx.workspaceId, sourceId: source.id, kind: 'index', docVersion: 1 });
@@ -116,9 +121,11 @@ export default async function handler(req, res) {
         }
         const result = await indexSourceVersioned(db, source, text, { docVersion: 1 });
         await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'knowledge.created', targetType: 'knowledge_source', targetId: source.id, metadata: { chunks: result.chunkCount, embedding: result.embedding } });
+        await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.indexed', resourceType: 'knowledge_source', resourceId: source.id, payload: { ...knowledgeSnapshot(result.source || source), chunk_count: result.chunkCount }, idempotencyKey: `knowledge.indexed:${source.id}:v1` });
         return sendJson(res, 201, { ...(result.source || source), chunk_count: result.chunkCount, embedding_status: result.embedding, ...(result.embeddingError ? { embedding_note: result.embeddingError } : {}) });
       } catch (e) {
         await markSourceIndexFailed(db, source, e?.message || String(e));
+        await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.failed', resourceType: 'knowledge_source', resourceId: source.id, payload: knowledgeSnapshot(source), idempotencyKey: `knowledge.failed:${source.id}:create` });
         throw e;
       }
     }
@@ -180,6 +187,7 @@ export default async function handler(req, res) {
         try {
           const flipped = await flipSourceIndex(db, data, { docVersion: targetVersion, ...built });
           await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'knowledge.updated', targetType: 'knowledge_source', targetId: id, metadata: { reindexed: built.chunkCount, embedding: built.embedding, doc_version: targetVersion } });
+          await publishEvent(db, { workspaceId: ctx.workspaceId, type: 'knowledge.indexed', resourceType: 'knowledge_source', resourceId: id, payload: { ...knowledgeSnapshot(flipped), chunk_count: built.chunkCount }, idempotencyKey: `knowledge.indexed:${id}:v${targetVersion}` });
           return sendJson(res, 200, { ...flipped, chunk_count: built.chunkCount, embedding_status: built.embedding });
         } catch (e) {
           await markSourceIndexFailed(db, data, e?.message || String(e));

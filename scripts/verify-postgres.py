@@ -415,6 +415,76 @@ def main():
                 conn.rollback()
                 check("idem retry duplicate rejected by unique index", True)
 
+            # ---------- PHASE 05: INTEGRATIONS SCHEMA (0010) ----------
+            cur.execute("select count(*) from information_schema.columns where table_schema='public' and table_name='api_keys' and column_name='scopes'")
+            check("0010: api_keys.scopes column exists", cur.fetchone()[0] == 1)
+            cur.execute("insert into public.integration_connections(workspace_id,connector,status,credentials_encrypted) values (%s,'shopify','configured_unverified','v1:test') returning id", (ws_a,))
+            conn_row = cur.fetchone()[0]
+            try:
+                cur.execute("insert into public.integration_connections(workspace_id,connector) values (%s,'shopify')", (ws_a,))
+                check("0010: one connection per (workspace, connector)", False, "duplicate insert succeeded")
+            except Exception:
+                conn.rollback(); check("0010: one connection per (workspace, connector)", True)
+            try:
+                cur.execute("update public.integration_connections set status='bogus' where id=%s", (conn_row,))
+                check("0010: connection status constraint rejects bogus values", False, "bogus status accepted")
+            except Exception:
+                conn.rollback(); check("0010: connection status constraint rejects bogus values", True)
+            as_user(cur, A)
+            cur.execute("select count(*) from public.integration_connections where workspace_id=%s", (ws_a,))
+            check("0010: integrations manager (owner) can read connections", cur.fetchone()[0] == 1)
+            as_user(cur, C)
+            cur.execute("select count(*) from public.integration_connections where workspace_id=%s", (ws_a,))
+            check("0010: viewer cannot read connections (RLS)", cur.fetchone()[0] == 0)
+            as_superuser(cur)
+            cur.execute("insert into public.event_outbox(workspace_id,type,payload,idempotency_key) values (%s,'ticket.created','{}','idem-probe')", (ws_a,))
+            try:
+                cur.execute("insert into public.event_outbox(workspace_id,type,payload,idempotency_key) values (%s,'ticket.created','{}','idem-probe')", (ws_a,))
+                check("0010: outbox idempotency unique per workspace", False, "duplicate event accepted")
+            except Exception:
+                conn.rollback(); check("0010: outbox idempotency unique per workspace", True)
+            cur.execute("insert into public.incoming_events(connector,workspace_id,external_event_id) values ('generic',%s,'ext-1')", (ws_a,))
+            try:
+                cur.execute("insert into public.incoming_events(connector,workspace_id,external_event_id) values ('generic',%s,'ext-1')", (ws_a,))
+                check("0010: incoming dedupe unique per (connector, workspace, event)", False, "duplicate accepted")
+            except Exception:
+                conn.rollback(); check("0010: incoming dedupe unique per (connector, workspace, event)", True)
+            as_user(cur, A)
+            cur.execute("select count(*) from public.incoming_events where workspace_id=%s", (ws_a,))
+            check("0010: incoming_events invisible to authenticated (service-only)", cur.fetchone()[0] == 0)
+            as_superuser(cur)
+            cur.execute("insert into public.webhook_endpoints(workspace_id,url,signing_secret,events) values (%s,'https://hooks.example.test/x','',array['ticket.created']) returning id", (ws_a,))
+            ep_id = cur.fetchone()[0]
+            cur.execute("select id from public.event_outbox where workspace_id=%s and idempotency_key='idem-probe'", (ws_a,))
+            ev_id = cur.fetchone()[0]
+            cur.execute("insert into public.webhook_deliveries(workspace_id,endpoint_id,event_id,event_type) values (%s,%s,%s,'ticket.created')", (ws_a, ep_id, ev_id))
+            try:
+                cur.execute("insert into public.webhook_deliveries(workspace_id,endpoint_id,event_id,event_type) values (%s,%s,%s,'ticket.created')", (ws_a, ep_id, ev_id))
+                check("0010: one delivery per (endpoint, event)", False, "duplicate delivery accepted")
+            except Exception:
+                conn.rollback(); check("0010: one delivery per (endpoint, event)", True)
+            cur.execute("insert into public.email_deliveries(workspace_id,template,recipient,dedupe_key) values (%s,'test_email','a@example.test','dedupe-probe')", (ws_a,))
+            try:
+                cur.execute("insert into public.email_deliveries(workspace_id,template,recipient,dedupe_key) values (%s,'test_email','a@example.test','dedupe-probe')", (ws_a,))
+                check("0010: email dedupe unique per workspace", False, "duplicate accepted")
+            except Exception:
+                conn.rollback(); check("0010: email dedupe unique per workspace", True)
+            cur.execute("insert into public.conversations(workspace_id,customer_name,subject,channel,metadata) values (%s,'x','y','slack','{\"external_conversation_id\": \"C1\"}'::jsonb)", (ws_a,))
+            try:
+                cur.execute("insert into public.conversations(workspace_id,customer_name,subject,channel,metadata) values (%s,'x','y','slack','{\"external_conversation_id\": \"C1\"}'::jsonb)", (ws_a,))
+                check("0010: omnichannel conversation unique per external id", False, "duplicate accepted")
+            except Exception:
+                conn.rollback(); check("0010: omnichannel conversation unique per external id", True)
+            cur.execute("insert into public.messages(workspace_id,conversation_id,sender,content,metadata) values (%s,%s,'customer','hi','{\"external_message_id\": \"M1\"}'::jsonb)", (ws_a, conv_a))
+            try:
+                cur.execute("insert into public.messages(workspace_id,conversation_id,sender,content,metadata) values (%s,%s,'customer','hi again','{\"external_message_id\": \"M1\"}'::jsonb)", (ws_a, conv_a))
+                check("0010: omnichannel message unique per external id", False, "duplicate accepted")
+            except Exception:
+                conn.rollback(); check("0010: omnichannel message unique per external id", True)
+            cur.execute("insert into public.sync_runs(workspace_id,connector) values (%s,'shopify')", (ws_a,))
+            check("0010: sync_runs ledger accepts a run row", True)
+            as_superuser(cur)
+
             # ---------- ROLES ----------
             # C joins A as viewer (direct membership insert as superuser fixture)
             cur.execute("insert into public.workspace_members(workspace_id,user_id,role) values (%s,%s,'viewer')", (ws_a, C))
@@ -552,7 +622,7 @@ def main():
               where table_schema='public' and grantee='authenticated' and privilege_type='SELECT'
                 and table_name <> 'rate_limit_windows'
             """)
-            check("0006/0007: authenticated SELECT on all 21 app tables", cur.fetchone()[0] == 21)
+            check("0006/0007: authenticated SELECT on all 27 app tables", cur.fetchone()[0] == 27)
             cur.execute("""
               select has_table_privilege('authenticated','public.subscriptions','INSERT'),
                      has_table_privilege('authenticated','public.audit_logs','INSERT'),
@@ -575,7 +645,7 @@ def main():
             _pe, _pd, _pmu, _pmr, _pwo, _pwn = cur.fetchone()
             check("0007: column least-privilege (profiles/members/workspaces)",
                   (_pe, _pd, _pmu, _pmr, _pwo, _pwn) == (False, True, False, True, False, True))
-            check("0006: authenticated granted on all app tables (21 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
+            check("0006: authenticated granted on all app tables (27 tables x 4 ops)", auth_grants >= 55, f"grants={auth_grants}")
             cur.execute("""
               select count(*) from information_schema.table_privileges
               where table_schema='public' and grantee='authenticated' and table_name='rate_limit_windows'

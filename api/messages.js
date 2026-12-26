@@ -3,6 +3,8 @@ import { requireWorkspace } from './_lib/auth.js';
 import { reqString, reqUuid } from './_lib/validate.js';
 import { serviceDb } from './_lib/db.js';
 import { logAudit } from './_lib/audit.js';
+import { publishEvent } from './_lib/integrations/rest.js';
+import { messageSnapshot } from './_lib/integrations/events.js';
 
 /** Authenticated staff messaging. Staff may only post as `agent` — posting
  * as `ai`/`customer` via this endpoint is rejected (no transcript spoofing). */
@@ -42,6 +44,7 @@ export default async function handler(req, res) {
       await serviceDb().from('conversations').update({ updated_at: new Date().toISOString(), status: conv.status === 'escalated' ? 'in_progress' : conv.status })
         .eq('id', conversationId).eq('workspace_id', ctx.workspaceId);
       await logAudit(req, { workspaceId: ctx.workspaceId, actorId: ctx.user.id, action: 'message.agent_sent', targetType: 'conversation', targetId: conversationId });
+      await publishEvent(serviceDb(), { workspaceId: ctx.workspaceId, type: 'message.created', resourceType: 'message', resourceId: data.id, payload: messageSnapshot(data), idempotencyKey: `message.created:${data.id}` });
       return sendJson(res, 201, data);
     }
     return sendJson(res, 405, { error: { code: 'method_not_allowed', message: 'Method not allowed' } });

@@ -18,6 +18,8 @@
 import { createClient } from '@supabase/supabase-js';
 import { loadDotEnv } from './env-file.mjs';
 import { runNextJob } from '../api/_lib/ai/indexing.js';
+import { emitEvent } from '../api/_lib/integrations/events.js';
+import { dispatchEvent } from '../api/_lib/integrations/delivery.js';
 
 function parseArgs(argv) {
   const args = { once: false, maxJobs: Infinity, pollMs: 2000, leaseSeconds: 600 };
@@ -83,6 +85,27 @@ while (!stopping && processed < args.maxJobs) {
     chunk_count: outcome.chunkCount ?? null, embedding: outcome.embedding ?? null,
     ...(outcome.ok ? {} : { error: String(outcome.error || 'failed').slice(0, 300), exhausted: outcome.exhausted ?? null }),
   }));
+  // Phase 05: publish the durable knowledge event + fan out webhooks.
+  try {
+    const job = outcome.job;
+    const ev = await emitEvent(db, {
+      workspaceId: job.workspace_id,
+      type: outcome.ok ? 'knowledge.indexed' : 'knowledge.failed',
+      resourceType: 'knowledge_source',
+      resourceId: job.knowledge_source_id,
+      payload: {
+        knowledge_source_id: job.knowledge_source_id,
+        ok: outcome.ok === true,
+        chunk_count: outcome.chunkCount ?? null,
+        embedding: outcome.embedding ?? null,
+        exhausted: outcome.ok ? null : (outcome.exhausted ?? null),
+      },
+      idempotencyKey: `${outcome.ok ? 'knowledge.indexed' : 'knowledge.failed'}:${job.knowledge_source_id}:job:${job.id}`,
+    });
+    if (ev.ok && ev.event) await dispatchEvent(db, ev.event);
+  } catch (e) {
+    console.error(JSON.stringify({ event: 'knowledge_event_emit_error', error: String(e?.message || e) }));
+  }
   if (args.once) break;
 }
 console.log(JSON.stringify({ event: 'knowledge_worker_stop', processed, stopping }));

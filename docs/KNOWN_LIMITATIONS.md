@@ -78,6 +78,33 @@ for verification status). Items are ordered by buyer impact, not severity.
     the code degrades gracefully (keyword fallback, count-based allowance)
     on pre-0009 databases, with warnings logged.
 
+## Phase 05 integration limits (disclosed)
+
+18. **No live third-party verification.** Every Phase 05 connector
+    (Shopify, WooCommerce, WordPress content sync, Slack, WhatsApp,
+    email transport) is implemented against documented APIs and covered
+    by synthetic-fixture contract tests, but **none is live-verified**:
+    each needs operator-held credentials/approvals (Shopify custom app
+    token, WooCommerce keys, WP Application Password, Slack app, Meta
+    app review + sender number, live email provider). Statuses cap at
+    `configured_unverified` until an operator-run connection test
+    passes. Email ships with the mock transport (recorded, not sent).
+19. **`INTEGRATION_ENCRYPTION_KEY` is mandatory for new secrets.**
+    Webhook signing secrets and connector credentials fail closed (503)
+    until the operator sets the 32-byte key. Legacy pre-Phase-05 webhook
+    secrets remain plaintext-readable until rotated — rotate them.
+20. **Background delivery needs the worker.** Webhook/email retries
+    dispatch inline on API traffic; guaranteed draining without traffic
+    requires running `scripts/integrations-worker.mjs` (or cron
+    `--once`). Omnichannel threading is conversation-per-channel-thread
+    (Slack threads, WhatsApp numbers); edits/deletes and non-text
+    message types are recorded unsupported in v1. Slack bot subtypes
+    and WhatsApp status receipts are ledgered, not ingested.
+21. **Sync scope is catalog/content only.** Shopify/WooCommerce sync
+    products, WordPress syncs posts. Orders, customers, inventory
+    write-back, and page/webhook-driven incremental sync are not
+    implemented; de-listed remote records are not deleted locally.
+
 ## Operational recommendations for the buyer
 
 - Run `scripts/verify-postgres.py` in CI from day one (a job is already

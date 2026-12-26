@@ -54,7 +54,7 @@
     style.textContent =
       ':host{color-scheme:' + (dark ? 'dark' : 'light') + '}' +
       '.ra-bubble{width:56px;height:56px;border-radius:9999px;border:none;background:' + primary + ';color:#fff;font-size:24px;cursor:pointer;box-shadow:0 10px 25px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center}' +
-      '.ra-panel{position:absolute;' + (cfg.launcher_position === 'bottom-left' ? 'left:0;' : 'right:0;') + 'bottom:72px;width:min(380px,calc(100vw - 40px));height:min(560px,calc(100vh - 120px));border-radius:20px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.35);background:' + (dark ? '#111827' : '#ffffff') + ';color:' + (dark ? '#f9fafb' : '#111827') + '}' +
+      '.ra-panel{position:absolute;' + ((cfg.launcher_position === 'left' || cfg.launcher_position === 'bottom-left') ? 'left:0;' : 'right:0;') + 'bottom:72px;width:min(380px,calc(100vw - 40px));height:min(560px,calc(100vh - 120px));border-radius:20px;overflow:hidden;display:none;flex-direction:column;box-shadow:0 25px 60px rgba(0,0,0,.35);background:' + (dark ? '#111827' : '#ffffff') + ';color:' + (dark ? '#f9fafb' : '#111827') + '}' +
       '.ra-panel.open{display:flex}' +
       '.ra-head{background:' + primary + ';color:#fff;padding:14px 16px;display:flex;gap:10px;align-items:center}' +
       '.ra-head img{width:34px;height:34px;border-radius:9999px;object-fit:cover;background:#fff}' +
@@ -68,7 +68,9 @@
       '.ra-foot{display:flex;gap:8px;padding:12px;border-top:1px solid ' + (dark ? '#1f2937' : '#e5e7eb') + '}' +
       '.ra-input{flex:1;border-radius:9999px;border:1px solid ' + (dark ? '#374151' : '#d1d5db') + ';padding:10px 14px;font-size:14px;background:' + (dark ? '#111827' : '#fff') + ';color:inherit;outline:none}' +
       '.ra-send{border:none;border-radius:9999px;background:' + primary + ';color:#fff;width:42px;height:42px;cursor:pointer;font-size:16px}' +
-      '.ra-human{border:none;background:transparent;color:' + primary + ';font-size:12px;font-weight:600;cursor:pointer;padding:0 14px 10px;text-align:left}';
+      '.ra-human{border:none;background:transparent;color:' + primary + ';font-size:12px;font-weight:600;cursor:pointer;padding:0 14px 10px;text-align:left}' +
+      '.ra-lead{display:flex;gap:8px;padding:10px 12px 0}' +
+      '.ra-lead input{flex:1;min-width:0;border-radius:9999px;border:1px solid ' + (dark ? '#374151' : '#d1d5db') + ';padding:7px 12px;font-size:12px;background:' + (dark ? '#111827' : '#fff') + ';color:inherit;outline:none}';
   }
 
   var bubble = document.createElement('button');
@@ -84,6 +86,7 @@
     '<div class="ra-head">' + (cfg.logo_url ? '<img alt="" src="">' : '') + '<div><div style="font-weight:700;font-size:15px" class="ra-name"></div><div style="font-size:12px;opacity:.85">Typically replies instantly</div></div></div>' +
     '<div class="ra-body" role="log" aria-live="polite"></div>' +
     '<div class="ra-chips"></div>' +
+    '<div class="ra-lead"><input class="ra-lead-name" type="text" placeholder="Your name (optional)" aria-label="Your name (optional)" maxlength="200" autocomplete="name"><input class="ra-lead-email" type="email" placeholder="Email (optional)" aria-label="Email (optional)" maxlength="254" autocomplete="email"></div>' +
     '<button class="ra-human" type="button">Talk to a human instead</button>' +
     '<form class="ra-foot"><input class="ra-input" type="text" placeholder="Type your message\u2026" aria-label="Type your message" maxlength="4000"><button class="ra-send" type="submit" aria-label="Send">\u27A4</button></form>';
 
@@ -98,7 +101,23 @@
   var chipsEl = panel.querySelector('.ra-chips');
   var humanBtn = panel.querySelector('.ra-human');
   var nameEl = panel.querySelector('.ra-name');
+  var leadNameEl = panel.querySelector('.ra-lead-name');
+  var leadEmailEl = panel.querySelector('.ra-lead-email');
   var busy = false;
+  // WG-02: optional identity, persisted locally and sent with chat turns so
+  // the inbox shows who is writing (widget-chat already accepts it).
+  try {
+    leadNameEl.value = localStorage.getItem('resolveai.customer_name') || '';
+    leadEmailEl.value = localStorage.getItem('resolveai.customer_email') || '';
+  } catch { /* storage unavailable: identity stays per-session */ }
+  function persistLead() {
+    try {
+      if (leadNameEl.value.trim()) localStorage.setItem('resolveai.customer_name', leadNameEl.value.trim());
+      if (leadEmailEl.value.trim()) localStorage.setItem('resolveai.customer_email', leadEmailEl.value.trim());
+    } catch { /* ignore */ }
+  }
+  leadNameEl.addEventListener('change', persistLead);
+  leadEmailEl.addEventListener('change', persistLead);
 
   function addMsg(role, text, citations) {
     var div = document.createElement('div');
@@ -124,7 +143,7 @@
   }
 
   function applyConfig() {
-    var leftSide = cfg.launcher_position === 'bottom-left';
+    var leftSide = cfg.launcher_position === 'left' || cfg.launcher_position === 'bottom-left';
     host.style.left = leftSide ? '20px' : '';
     host.style.right = leftSide ? '' : '20px';
     host.style.bottom = '20px';
@@ -138,9 +157,16 @@
     setChips();
   }
 
-  bubble.addEventListener('click', function () {
-    panel.classList.toggle('open');
-    if (panel.classList.contains('open')) inputEl.focus();
+  function setOpen(open) {
+    panel.classList.toggle('open', open);
+    bubble.setAttribute('aria-expanded', open ? 'true' : 'false');
+    bubble.setAttribute('aria-label', open ? 'Close chat' : 'Chat with ' + cfg.bot_name);
+    if (open) inputEl.focus();
+  }
+  bubble.setAttribute('aria-expanded', 'false');
+  bubble.addEventListener('click', function () { setOpen(!panel.classList.contains('open')); });
+  host.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && panel.classList.contains('open')) { setOpen(false); bubble.focus(); }
   });
 
   async function send(question, opts) {
@@ -157,6 +183,8 @@
         conversation_id: conversationId, stream: true,
         human_requested: !!opts.human,
       };
+      if (leadNameEl.value.trim()) payload.customer_name = leadNameEl.value.trim().slice(0, 200);
+      if (leadEmailEl.value.trim()) payload.customer_email = leadEmailEl.value.trim().slice(0, 254);
       var res = await fetch(apiBase + '/api/widget-chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
@@ -212,15 +240,17 @@
         }
       }
     } catch (e) {
-      botDiv.innerHTML = mdLite('Sorry — ' + (e.message || 'something went wrong') + ' You can still ask for a human below.');
+      botDiv.innerHTML = mdLite('Sorry — ' + (e.message || 'something went wrong') + ' Your message is still in the box — press send to retry, or ask for a human below.');
+      return false;
     } finally { busy = false; }
+    return true;
   }
 
   formEl.addEventListener('submit', function (e) {
     e.preventDefault();
     var v = inputEl.value;
-    inputEl.value = '';
-    send(v);
+    // WG-03: only clear the draft once the turn is confirmed sent.
+    send(v).then(function (ok) { if (ok && inputEl.value === v) inputEl.value = ''; });
   });
   humanBtn.addEventListener('click', function () { send('I would like to talk to a human support agent', { human: true }); });
 
