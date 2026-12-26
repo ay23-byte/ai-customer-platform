@@ -24,6 +24,8 @@ merged to `main`; latest main CI run 51746889967 PASS. Environment holds
 | SALE-006 | Buyer-ready packaging | **Done** (Docker image build unverified — no Docker in sandbox) | Commit `3482561`: `scripts/server.mjs` smoke-tested (SPA/API/widget headers+CSP); Dockerfile + compose (YAML parse-validated; image build BLOCKED here, first buyer step); `scripts/package-release.sh` produced `resolveai-1.0.0.tar.gz` (228K, secret-check clean, SHA-256 recorded in session output); **clean-room rehearsal passed** — extracted archive → `install.sh` → 257 packages/0 vulns → tests → build → server 200 (rehearsal caught+fixed `.env.example` archive exclusion). Docs: ADMIN_MANUAL, TROUBLESHOOTING, KNOWN_LIMITATIONS, OWNERSHIP_TRANSFER, LICENSE_INVENTORY (247 pkgs). Version bumped to 1.0.0. |
 | SALE-007 | Marketplace sales package | **Drafts complete**; submission pending seller authorization | `docs/marketplace/`: LISTING (title/descriptions/features/specs), FLIPPA, SIDEPROJECTORS, ACQUIRE (eligibility caveat), BUYER_FAQ, DUE_DILIGENCE (evidence index + commands), DEMO_VIDEO_SCRIPT (75s shot list), SALE_TERMS (draft, REQUIRES COUNSEL). **Pre-revenue disclosed everywhere; no valuation/customers/revenue invented; asking-price fields left for seller.** Nothing submitted. Screenshots/video remain pre-listing captures (blocked in sandbox, script+script supplied). |
 
+| PHASE-03 | Professional frontend & UI/UX completion | **Substantially complete in-sandbox**; browser/staging evidence BLOCKED | 157/157 tests, 79/79 PG harness (0001–0008), lint/typecheck/build/audit clean; Playwright specs list (15) but execution BLOCKED (no browser/staging); hosted 0008 apply BLOCKED. `docs/PHASE_03_LEDGER.md` |
+
 ## UI/UX mission overlay (2026-12-25, design-system pass)
 
 Primary reference: buyer-supplied dashboard screenshot described as dark
@@ -70,6 +72,24 @@ Missing sandbox/staging credentials: `SUPABASE_*` (hosted auth + staging),
 Each maps to exactly one BLOCKED item above; all other work continues.
 
 ## Change log
+- 2026-12-26 — **Phase 03: Professional Frontend & UI/UX Completion**
+  (tasks 03.1–03.23). Full audit ledger `docs/PHASE_03_LEDGER.md` (35+
+  findings incl. 4 high-severity false-success/data-loss bugs fixed:
+  Inbox draft clearing, ticket note clearing, Bot Settings fake "Saved",
+  silent feature failures). Design system + URL-routed shell + every page
+  completed against real APIs (Dashboard/Inbox/Tickets/AgentsManager/
+  Knowledge/Playground streaming/Widget preview/Analytics/Integrations/
+  Team/Auth/Onboarding). Migration `0008` (ticket `pending`, widget
+  launcher position/enabled). Evidence: typecheck clean, lint 0 errors,
+  **157/157** tests (incl. 21 new jsdom component tests), build OK
+  (main chunk 671KB→519KB via lazy routes), audit 0 vulns, check-sql 8/8,
+  PostgreSQL harness **79/79** (0001–0008). BLOCKED unchanged: Playwright
+  execution + genuine screenshots (no browser/staging), hosted Supabase
+  0006–0008 apply + Auth/SMTP, live AI/Stripe. Docs: DESIGN_SYSTEM,
+  FRONTEND_ARCHITECTURE, UI_COMPONENT_GUIDE, ACCESSIBILITY_REPORT,
+  FRONTEND_TEST_REPORT, USER_GUIDE. Phase 04 recommendation:
+  per-agent analytics dimension + inbox internal notes API + hosted
+  verification sprint (see PHASE_03_LEDGER §3/§4).
 
 - 2026-12-26 — **Phase 02 (database/auth/multi-tenancy)** on PR #4 branch:
   full schema audit → migration `0007` (guarded NOT NULL tenancy, legacy

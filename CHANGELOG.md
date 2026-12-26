@@ -1,5 +1,36 @@
 # Changelog
 
+## Unreleased — Phase 03: Professional ResolveAI Frontend and Complete UI/UX (2026-12-26)
+
+Full frontend audit + completion (tasks 03.1–03.23). Design system
+(`src/components/ui.tsx` primitives, `@theme` tokens) applied across every
+page; shell gained pushState URL routing with focus deep-links
+(`?view=&conv=&kb=&inv=&ticket=`), collapsible persisted sidebar, mobile
+drawer, breadcrumbs, Ctrl+K grouped search with tickets + highlighting,
+real notifications deep-linking to records, role-aware nav, account menu.
+Pages completed: Dashboard (period selector, accessible charts, honest
+all-time vs period labeling, CSAT only when collected), Inbox (full
+filter/sort/pagination, 3-panel + mobile sequential, citations, linked
+tickets, **reply drafts preserved on send failure**), Tickets (create,
+detail, internal notes, `pending` status end-to-end), AI Agents (full
+CRUD incl. instructions/tone/provider config UI), Knowledge (drag-drop,
+validated uploads, duplicate-409 handling, honest indexing states),
+Playground (SSE streaming, agent selector, copy/retry, classified errors),
+Widget Settings (faithful live preview; new `launcher_position`/`enabled`
+in migration 0008 + `public/widget.js`), Analytics (period filters, CSV
+export, clickable escalations), Integrations (verified / not-configured /
+not-implemented honesty, one-time-secret handling), Team/Settings
+(save-failure honesty fix, modal confirmations replacing prompt()),
+Onboarding (saved progress, back nav), AccountSecurity (load-guarded
+profile save). Backend bands: tickets `q`/priority/sort + conversation
+filter, conversations channel/sort, 4-state integration catalog.
+Migration `0008_tickets_pending_widget_options.sql` (additive).
+Route-level code splitting (main chunk 671KB → 519KB). 21 new frontend
+tests (157 total); `verify-postgres.py` grant simulation made
+per-privilege + column-ACL faithful (79/79 through 0008). Playwright
+execution, genuine screenshots, hosted 0008/Auth verification remain
+BLOCKED pending browser/staging — see `docs/PHASE_03_LEDGER.md`.
+
 ## Unreleased — Phase 02: Database, Authentication & Multi-Tenant Architecture (2026-12-26)
 
 Full schema audit repairs (migration `0007`): guarded NOT NULL tenancy,
