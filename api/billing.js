@@ -1,9 +1,9 @@
-import { handleCors, sendJson, sendError, readBody, badRequest, notConfigured } from './_lib/http.js';
+import { handleCors, sendJson, sendError, readBody, badRequest, HttpError } from './_lib/http.js';
 import { requireWorkspace } from './_lib/auth.js';
 import { serviceDb } from './_lib/db.js';
 import { PLANS, createCheckoutSession, createPortalSession } from './_lib/billing.js';
 import { messagesUsedInPeriod } from './_lib/usage.js';
-import { appUrl, isBillingConfigured, isOriginAllowed } from './_lib/env.js';
+import { appUrl, isBillingConfigured, isOriginAllowed, looksPlaceholder, stripePriceIds } from './_lib/env.js';
 import { logAudit } from './_lib/audit.js';
 
 /**
@@ -41,10 +41,11 @@ export default async function handler(req, res) {
       ]);
       const used = subscription ? await messagesUsedInPeriod(db, ctx.workspaceId, subscription) : 0;
       const plan = PLANS[subscription?.plan_name || 'trial'] || PLANS.trial;
+      const priceIds = stripePriceIds();
       return sendJson(res, 200, {
         subscription: subscription || { plan_name: 'trial', status: 'trialing' },
         invoices: invoices || [],
-        plans: Object.values(PLANS).map((p) => ({ ...p, price_configured: p.key === 'trial' ? true : Boolean(process.env[`STRIPE_PRICE_${p.key.toUpperCase()}`]) })),
+        plans: Object.values(PLANS).map((p) => ({ ...p, price_configured: p.key === 'trial' ? true : Boolean(priceIds[p.key] && !looksPlaceholder(priceIds[p.key])) })),
         billing_configured: isBillingConfigured(),
         usage: { ai_messages_used: used, included_messages: plan.includedMessages, remaining: Math.max(0, plan.includedMessages - used), agents: agentCount || 0, max_agents: plan.maxAgents, seats: seatCount || 0, max_seats: plan.maxSeats },
       });
@@ -54,7 +55,7 @@ export default async function handler(req, res) {
       const ctx = await requireWorkspace(req, { permission: 'billing:manage' });
       const body = await readBody(req);
       const base = billingBaseUrl(req);
-      if (!base) throw notConfigured('billing return URL (set APP_URL to your public origin)');
+      if (!base) throw new HttpError(503, 'billing_not_configured', 'We could not prepare the payment page because this site address is not set up yet. Please contact support.');
       if (body.action === 'portal') {
         const { data: sub } = await serviceDb().from('subscriptions').select('provider_customer_id').eq('workspace_id', ctx.workspaceId).maybeSingle();
         const session = await createPortalSession({ customerId: sub?.provider_customer_id, returnUrl: `${base}/?view=billing` });
