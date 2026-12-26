@@ -72,3 +72,38 @@ those steps happen only under explicit written instruction of the seller.
 - [ ] Seller removes access to buyer systems; buyer revokes seller sessions.
 - [ ] Retain transfer records (dates, archive hash, repo commit) per
       counsel's advice.
+
+---
+
+## Phase 08 update (2026-12-26) — security handover sequence
+
+The 1.0.0 package is prepared for transfer as documented in
+`docs/ACQUISITION_HANDOVER.md`. Operational sequence once a sale is
+formally agreed and authorised (owner + counsel review first — see flags
+F-08-01/F-08-02 in `docs/ASSET_OWNERSHIP_INVENTORY.md`):
+
+1. **Verify the archive:** `sha256sum -c CHECKSUMS.sha256` against the
+   delivered `ResolveAI-v1.0.0` artefacts; confirm the manifest commit.
+2. **Repository/source handover:** transfer the repository (or deliver the
+   verified archive) per the signed agreement; preserve git history if agreed.
+3. **Buyer-controlled environment:** buyer provisions their own Supabase,
+   AI, Stripe, SMTP and domain accounts; seller credentials are never
+   transferred.
+4. **Credential rotation & revocation:** buyer issues fresh keys from day
+   one; any seller-side test keys are revoked; seller collaborator access
+   to transferred repos/hosts is removed on completion.
+5. **Domain/brand review:** confirm domain ownership/registrar transfer
+   and trademark status separately (F-08-04) — code transfer does not
+   automatically convey them.
+6. **Licence obligations travel with the code:** retain
+   `THIRD_PARTY_NOTICES.md`, the SBOM and per-package notices; record the
+   `jszip` MIT election (F-08-03); application licence per owner's
+   counsel-selected terms (F-08-01).
+7. **Migration & verification:** buyer applies migrations 0001–0011 in
+   their database, runs the buyer install guide + smoke checklist, and
+   schedules the hosted-verification items listed as BLOCKED in
+   `docs/PHASE_08_LEDGER.md` §6.
+8. **Documentation delivery:** this docs set + release archive manifest.
+
+No accounts, repositories, credentials or ownership are transferred by
+this development phase itself.

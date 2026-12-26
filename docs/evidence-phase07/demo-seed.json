@@ -1,0 +1,67 @@
+{
+  "rehearsal": "supabase/demo/seed-demo.sql + reset-demo.sql on disposable PG 16.2 (synthetic data)",
+  "seed_counts": {
+    "workspaces": 1,
+    "agents": 1,
+    "knowledge_sources": 2,
+    "knowledge_chunks": 3,
+    "widget_configurations": 1,
+    "conversations": 1,
+    "messages": 3,
+    "tickets": 1,
+    "usage_events": 2
+  },
+  "checks": [
+    {
+      "check": "migrations applied",
+      "pass": true,
+      "detail": "0011_phase08_workspace_delete_guard.sql"
+    },
+    {
+      "check": "seed counts",
+      "pass": true,
+      "detail": "{'workspaces': 1, 'agents': 1, 'knowledge_sources': 2, 'knowledge_chunks': 3, 'widget_configurations': 1, 'conversations': 1, 'messages': 3, 'tickets': 1, 'usage_events': 2}"
+    },
+    {
+      "check": "workspace labelled [DEMO]",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "seed idempotent on re-apply",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "outsider sees no demo knowledge (RLS)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "demo owner sees demo knowledge (RLS)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "retrieval RPC finds demo returns chunk",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "owner can delete own workspace (0011 guard fix)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "reset removes demo workspace + children",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "check": "reset leaves other tenant untouched",
+      "pass": true,
+      "detail": ""
+    }
+  ],
+  "overall_pass": true
+}

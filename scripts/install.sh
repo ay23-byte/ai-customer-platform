@@ -5,6 +5,13 @@
 # verifies typecheck + tests + production build. Idempotent.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+DEV=0
+for arg in "$@"; do
+  case "$arg" in
+    --dev) DEV=1 ;;
+    *) echo "unknown option: $arg (supported: --dev)"; exit 2 ;;
+  esac
+done
 
 echo "==> Checking prerequisites"
 command -v node >/dev/null || { echo "ERROR: Node.js >= 20 is required (https://nodejs.org)"; exit 1; }
@@ -29,14 +36,20 @@ echo "==> Verifying: unit tests"
 npm test
 echo "==> Verifying: production build"
 npm run build
+echo "==> Environment report (values never printed; edit .env next)"
+node scripts/check-env.mjs || true
 
 cat <<'NEXT'
 
 Install complete. Next steps:
   1. Edit .env with your Supabase project values (+ optional AI/Stripe keys).
      See docs/DEPLOYMENT_GUIDE.md and docs/ADMIN_MANUAL.md.
-  2. Apply database migrations: supabase/migrations/0001..0010 (in order).
+  2. Apply database migrations: supabase/migrations/0001..0011 (in order).
   3. Run locally:  npm run dev        (hot reload, API adapter included)
      Or in Docker: docker compose up --build
      Or production Node server: node scripts/server.mjs  (after npm run build)
 NEXT
+if [ "$DEV" = "1" ]; then
+  echo "==> Starting development server (npm run dev)…"
+  exec npm run dev
+fi

@@ -203,3 +203,32 @@ axe execution, Docker build/run, hosted Supabase Auth email flows, live AI
 quality/embedding calls, live Stripe/SMTP/connector stores. Sale materials
 must keep the pre-revenue disclosure and must not convert the above
 BLOCKED items into claims. Full detail: `docs/PHASE_07_LEDGER.md`.
+
+---
+
+## Phase 08 overprint (2026-12-26) — commercial packaging complete
+
+ResolveAI **1.0.0** packaged for source-code acquisition: full audit
+(ledger 08), product specification (pre-revenue, stated plainly),
+buyer installation guide (Windows/Linux/macOS/Docker/serverless),
+one-command installers (POSIX `--dev` + Windows `.ps1`), user/
+administrator/developer manuals, API documentation package, marketing
+site accuracy pass (+ integrations section), verified demo seed
+(10/10 rehearsal), technical due-diligence package, ownership/license
+inventories + generated third-party notices (395 components), operating
+cost model (variables only), acquisition handover framework, buyer FAQ,
+draft listing/presentation, video production package (recording pending),
+screenshot gallery manifest (capture BLOCKED — no browser), final buyer
+delivery package with manifest + SHA-256 checksums.
+
+Engineering fixes: migration 0011 (P08-D1 workspace-delete guard — real
+PostgreSQL had rejected every workspace deletion), verify-postgres
+harness complement-exclusion (107/107 restored). Zero unresolved
+Critical/High in deterministic scope.
+
+Remaining owner/counsel/external items: application licence selection
+(F-08-01), commercial eligibility (F-08-02), domain/trademark (F-08-04),
+and hosted verification (browsers/Docker/live providers). Commercial
+readiness is conditional on those — see
+`docs/FINAL_PRODUCT_READINESS_REPORT.md`. No listings, accounts,
+agreements or transfers were executed by the agent.
